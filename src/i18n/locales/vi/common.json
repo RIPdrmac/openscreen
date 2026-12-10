@@ -41,9 +41,9 @@
 		"zoomOut": "Thu nhỏ",
 		"toggleFullScreen": "Bật/tắt toàn màn hình",
 		"recordingStatus": "Đang ghi: {{source}}",
-		"about": "Giới thiệu OpenScreen",
+		"about": "Giới thiệu RiP Recorder",
 		"services": "Dịch vụ",
-		"hide": "Ẩn OpenScreen",
+		"hide": "Ẩn RiP Recorder",
 		"hideOthers": "Ẩn ứng dụng khác",
 		"unhide": "Hiển thị tất cả",
 		"saveDiagnostics": "Lưu thông tin chẩn đoán",
@@ -52,16 +52,16 @@
 		"closeNotification": "Đóng thông báo"
 	},
 	"updates": {
-		"available": "Đã có OpenScreen {{latestVersion}}. Bạn đang dùng phiên bản {{currentVersion}}.",
-		"current": "OpenScreen đang ở phiên bản mới nhất ({{currentVersion}}).",
-		"readyToInstall": "Đã tải xuống OpenScreen {{latestVersion}}. Khởi động lại để hoàn tất cài đặt.",
+		"available": "Đã có RiP Recorder {{latestVersion}}. Bạn đang dùng phiên bản {{currentVersion}}.",
+		"current": "RiP Recorder đang ở phiên bản mới nhất ({{currentVersion}}).",
+		"readyToInstall": "Đã tải xuống RiP Recorder {{latestVersion}}. Khởi động lại để hoàn tất cài đặt.",
 		"blockedRecording": "Hãy kết thúc bản ghi trước khi cài đặt bản cập nhật.",
-		"blockedLocation": "Hãy chuyển OpenScreen vào thư mục Applications trước khi cập nhật.",
+		"blockedLocation": "Hãy chuyển RiP Recorder vào thư mục Applications trước khi cập nhật.",
 		"failed": "Không thể kiểm tra bản cập nhật.",
 		"downloadFailed": "Không thể tải xuống bản cập nhật."
 	},
 	"usagePing": {
-		"notSaved": "OpenScreen không thể lưu lựa chọn này nên nó vẫn giữ nguyên."
+		"notSaved": "RiP Recorder không thể lưu lựa chọn này nên nó vẫn giữ nguyên."
 	},
 	"units": {
 		"pixelsPerSecond": "{{value}} px/giây",

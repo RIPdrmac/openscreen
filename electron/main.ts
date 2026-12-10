@@ -1,11 +1,14 @@
+import { readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
 	app,
 	BrowserWindow,
 	clipboard,
+	dialog,
 	ipcMain,
 	Menu,
+	Notification,
 	nativeImage,
 	net,
 	session,
@@ -21,7 +24,7 @@ import {
 	usesNativeAboutPanel,
 } from "./about";
 import { flushChatPersistence } from "./ai-edition/chat-service";
-import { AppSettingsStore } from "./app-settings";
+import { AppSettingsStore, type RecordingPreferences } from "./app-settings";
 import {
 	blockedFromInstalling,
 	checkForSelfUpdate,
@@ -72,6 +75,24 @@ import {
 import { describeChildProcessGone, describeRenderProcessGone } from "./processGoneLog";
 import { setDisplaySleepBlocked } from "./recording/displaySleepBlocker";
 import { RecordingsDirManager } from "./recording/recordingsDirManager";
+import { findDriveFolder } from "./rip/googleDrive";
+import {
+	decideRecordHotkeyAction,
+	formatAccelerator,
+	registerRecordHotkey,
+} from "./rip/recordHotkey";
+import {
+	baseForPickedFolder,
+	initialiseRipRecordingsFolder,
+	sessionFolder,
+} from "./rip/recordingsFolder";
+import { RipSettingsStore } from "./rip/ripSettings";
+import {
+	matchingPreset,
+	SESSION_PRESET_IDS,
+	SESSION_PRESETS,
+	type SessionPresetId,
+} from "./rip/sessionPresets";
 import { offersStarPrompt, REPO_URL, storeReviewUrl } from "./star-prompt";
 import { registerSttIpc, shutdownStt } from "./stt";
 import { checkLatestRelease } from "./update-checker";
@@ -168,7 +189,28 @@ async function ensureRecordingsDir() {
  * recording is active; see RecordingsDirManager.setDir.
  */
 export async function setRecordingsDir(customDir: string | null): Promise<string> {
-	RECORDINGS_DIR = await recordingsDirManager.setDir(customDir);
+	// Every caller is a person choosing (the editor's picker, the tray): no later launch may
+	// move their choice back to Google Drive.
+	if (customDir === null) {
+		RECORDINGS_DIR = await recordingsDirManager.setDir(null);
+		ripSettings.set({ recordingsBase: null, recordingsFolderInitialised: true });
+		return RECORDINGS_DIR;
+	}
+	const dir = await setRecordingsBase(customDir);
+	ripSettings.set({ recordingsFolderInitialised: true });
+	return dir;
+}
+
+/**
+ * Research in Public: a picked folder is the base, and takes go to its "Dev sessions" or
+ * "Creative sessions" subfolder by the active preset (electron/rip/recordingsFolder.ts).
+ */
+async function setRecordingsBase(picked: string): Promise<string> {
+	const base = baseForPickedFolder(picked);
+	RECORDINGS_DIR = await recordingsDirManager.setDir(
+		sessionFolder(base, ripSettings.get().activePreset),
+	);
+	ripSettings.set({ recordingsBase: base });
 	return RECORDINGS_DIR;
 }
 
@@ -282,7 +324,7 @@ function setupApplicationMenu() {
 			submenu: [
 				{
 					role: "about",
-					label: mainT("common", "actions.about") || "About OpenScreen",
+					label: mainT("common", "actions.about") || `About ${PRODUCT_NAME}`,
 				},
 				{
 					label: mainT("common", "actions.permissions") || "Permissions…",
@@ -319,7 +361,7 @@ function setupApplicationMenu() {
 				{ type: "separator" },
 				{
 					role: "hide",
-					label: mainT("common", "actions.hide") || "Hide OpenScreen",
+					label: mainT("common", "actions.hide") || `Hide ${PRODUCT_NAME}`,
 				},
 				{
 					role: "hideOthers",
@@ -455,7 +497,7 @@ function setupApplicationMenu() {
 						]
 					: []),
 				{
-					label: mainT("common", "actions.about") || "About OpenScreen",
+					label: mainT("common", "actions.about") || `About ${PRODUCT_NAME}`,
 					click: runAboutDialog,
 				},
 				{ type: "separator" as const },
@@ -473,6 +515,204 @@ function setupApplicationMenu() {
 
 	const menu = Menu.buildFromTemplate(template);
 	Menu.setApplicationMenu(menu);
+}
+
+// ── Research in Public: record hotkey and session presets (electron/rip/) ──────────────
+const ripSettings = new RipSettingsStore(app.getPath("userData"));
+/** Set once the IPC handlers exist; the tray can be built before that. */
+let ripControls: {
+	startNewRecording: () => void;
+	recordingPrefs: {
+		get(): RecordingPreferences;
+		set(prefs: Partial<RecordingPreferences>): RecordingPreferences;
+	};
+} | null = null;
+/** False when another app or the OS holds the record key: the tray then shows no key. */
+let ripHotkeyRegistered = false;
+
+/** The record key beside the tray's Start/Stop items. Not on Linux: its tray menus are
+ *  drawn by the desktop's indicator, which cannot show one and logs a GTK assertion. */
+function ripTrayAccelerator(): string | undefined {
+	return ripHotkeyRegistered && process.platform !== "linux"
+		? ripSettings.get().recordHotkey
+		: undefined;
+}
+
+function notify(body: string) {
+	if (Notification.isSupported()) {
+		new Notification({ title: PRODUCT_NAME, body, silent: true }).show();
+	}
+}
+
+function onRecordHotkey() {
+	if (!ripControls) return;
+	const window = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+	const action = decideRecordHotkeyAction({
+		recording: isRecording,
+		startPending: recordingStartPending,
+		window: !window ? "none" : isEditorWindow(window) ? "editor" : "hud",
+		editorHasUnsavedChanges,
+	});
+	console.log(`[rip] record hotkey: ${action}`);
+	switch (action) {
+		case "stop":
+			window?.webContents.send("stop-recording-from-tray");
+			return;
+		case "ignore":
+			return;
+		case "press-hud-record":
+			if (window) {
+				bringToFront(window);
+				window.webContents.send("hud-auto-start-recording");
+			}
+			return;
+		case "start-new-recording":
+			ripControls.startNewRecording();
+			return;
+		case "blocked-unsaved-edits":
+			if (window) bringToFront(window);
+			notify("Save or discard your edits in the editor first, then press the record key again.");
+			return;
+	}
+}
+
+async function applySessionPreset(id: SessionPresetId) {
+	if (!ripControls || isRecording || recordingStartPending) return;
+	ripControls.recordingPrefs.set(SESSION_PRESETS[id].preferences);
+	ripSettings.set({ activePreset: id });
+	// The next take goes to this kind of session's own subfolder.
+	const base = ripSettings.get().recordingsBase;
+	if (base) {
+		try {
+			await setRecordingsBase(base);
+		} catch (error) {
+			console.error("[rip] could not switch the session subfolder:", error);
+			notify(`Could not use ${sessionFolder(base, id)}. Is Google Drive running?`);
+		}
+	}
+	updateTrayMenu(isRecording);
+}
+
+/** The save-folder setting, reachable without opening the editor's Record mode. */
+async function changeRecordingsFolder() {
+	if (isRecording || recordingStartPending) return;
+	const result = await dialog.showOpenDialog({
+		title: mainT("dialogs", "fileDialogs.selectRecordingsFolder") || "Choose recordings folder",
+		defaultPath: RECORDINGS_DIR,
+		properties: ["openDirectory", "createDirectory"],
+	});
+	const [folder] = result.filePaths;
+	if (result.canceled || !folder) return;
+	await setRecordingsDir(folder);
+	updateTrayMenu(isRecording);
+}
+
+/** Idle-tray entries: start a take, and pick which kind of session it is. */
+function ripTrayItems(): Electron.MenuItemConstructorOptions[] {
+	if (!ripControls) return [];
+	const current = matchingPreset(ripControls.recordingPrefs.get());
+	return [
+		{
+			label: "Start Recording",
+			accelerator: ripTrayAccelerator(),
+			registerAccelerator: false,
+			click: onRecordHotkey,
+		},
+		{ type: "separator" },
+		...SESSION_PRESET_IDS.map(
+			(id): Electron.MenuItemConstructorOptions => ({
+				label: SESSION_PRESETS[id].label,
+				type: "radio",
+				checked: current === id,
+				click: () => void applySessionPreset(id),
+			}),
+		),
+		{ type: "separator" },
+		{
+			label: `Open Recordings Folder (${path.basename(RECORDINGS_DIR)})`,
+			click: () => {
+				void shell.openPath(RECORDINGS_DIR).then((error) => {
+					if (error) notify(`Can't open ${RECORDINGS_DIR}: ${error}`);
+				});
+			},
+		},
+		{
+			label: "Change Recordings Folder…",
+			click: () => {
+				changeRecordingsFolder().catch((error) => {
+					console.error("[rip] could not change the recordings folder:", error);
+					notify(`Could not use that folder: ${error instanceof Error ? error.message : error}`);
+				});
+			},
+		},
+		{ type: "separator" },
+	];
+}
+
+async function setUpResearchInPublic(controls: NonNullable<typeof ripControls>) {
+	ripControls = controls;
+	const settings = ripSettings.get();
+	// First launch of this edition only: start from the saved preset (dev) so the very first
+	// press records a dev session. Later launches leave the HUD's toggles as the user set them.
+	if (!matchingPreset(controls.recordingPrefs.get()) && !settings.recordingsFolderInitialised) {
+		controls.recordingPrefs.set(SESSION_PRESETS[settings.activePreset].preferences);
+	}
+	try {
+		const result = await initialiseRipRecordingsFolder({
+			store: ripSettings,
+			videosDir: app.getPath("videos"),
+			findDriveFolder: () =>
+				findDriveFolder(
+					{
+						platform: process.platform,
+						homeDir: app.getPath("home"),
+						isDirectory: (dir) => {
+							try {
+								return statSync(dir).isDirectory();
+							} catch {
+								return false;
+							}
+						},
+						list: (dir) => {
+							try {
+								return readdirSync(dir);
+							} catch {
+								return [];
+							}
+						},
+					},
+					settings.driveFolderName,
+				),
+			isUsingDefaultFolder: () => getRecordingsDirInfo().isDefault,
+			setRecordingsBase,
+		});
+		if (result.kind === "drive") {
+			console.log(`[rip] Recordings now save to Google Drive: ${result.folder}`);
+			notify(`Recordings save to ${result.folder}${result.created ? " (folder created)" : ""}.`);
+		} else if (result.kind === "fallback") {
+			console.log(`[rip] Google Drive not found; recordings save to ${result.folder} for now.`);
+			if (result.changed) {
+				notify(
+					`Google Drive isn't running, so recordings save to ${result.folder} for now. ${settings.driveFolderName} is used once Drive is found at launch.`,
+				);
+			}
+		}
+		// Keep the folder in step with the base and the active preset, whatever moved it.
+		const base = ripSettings.get().recordingsBase;
+		if (base && RECORDINGS_DIR !== sessionFolder(base, ripSettings.get().activePreset)) {
+			await setRecordingsBase(base);
+		}
+		console.log(`[rip] Takes save to ${RECORDINGS_DIR}`);
+	} catch (error) {
+		console.error("[rip] Could not set up the recordings folder:", error);
+	}
+	ripHotkeyRegistered = registerRecordHotkey(settings.recordHotkey, onRecordHotkey);
+	if (!ripHotkeyRegistered) {
+		notify(
+			`The record key ${formatAccelerator(settings.recordHotkey, process.platform)} is in use by another app. Use the tray's Start Recording, or set "recordHotkey" in rip-settings.json.`,
+		);
+	}
+	updateTrayMenu(isRecording);
 }
 
 function createTray() {
@@ -594,7 +834,7 @@ async function presentAboutDialog() {
 	const heading = `${PRODUCT_NAME} ${facts.version}`;
 	const choice = await showMessageBox({
 		type: "info",
-		title: mainT("common", "actions.about") || "About OpenScreen",
+		title: mainT("common", "actions.about") || `About ${PRODUCT_NAME}`,
 		message: heading,
 		detail,
 		buttons: [
@@ -751,7 +991,7 @@ async function persistUsagePingEnabled(enabled: boolean) {
 			title: PRODUCT_NAME,
 			message:
 				mainT("common", "usagePing.notSaved") ||
-				"OpenScreen could not save this choice, so it is unchanged.",
+				`${PRODUCT_NAME} could not save this choice, so it is unchanged.`,
 			buttons: [
 				mainT("common", "actions.tryAgain") || "Try Again",
 				mainT("common", "actions.cancel") || "Cancel",
@@ -1027,6 +1267,8 @@ function updateTrayMenu(recording: boolean = false) {
 		? [
 				{
 					label: mainT("common", "actions.stopRecording") || "Stop Recording",
+					accelerator: ripTrayAccelerator(),
+					registerAccelerator: false,
 					click: () => {
 						if (mainWindow && !mainWindow.isDestroyed()) {
 							mainWindow.webContents.send("stop-recording-from-tray");
@@ -1035,6 +1277,7 @@ function updateTrayMenu(recording: boolean = false) {
 				},
 			]
 		: [
+				...ripTrayItems(),
 				{
 					label: mainT("common", "actions.open") || "Open",
 					click: () => {
@@ -1085,10 +1328,10 @@ function updateTrayMenu(recording: boolean = false) {
 				isMac
 					? {
 							role: "about" as const,
-							label: mainT("common", "actions.about") || "About OpenScreen",
+							label: mainT("common", "actions.about") || `About ${PRODUCT_NAME}`,
 						}
 					: {
-							label: mainT("common", "actions.about") || "About OpenScreen",
+							label: mainT("common", "actions.about") || `About ${PRODUCT_NAME}`,
 							click: runAboutDialog,
 						},
 				// Right next to About, and reachable without opening any window: this is the
@@ -1558,7 +1801,7 @@ appReady?.then(async () => {
 		showMainWindow();
 	}
 
-	const { mcpController, mcpAppChannel } = registerIpcHandlers(
+	const { mcpController, mcpAppChannel, startNewRecording, recordingPrefs } = registerIpcHandlers(
 		createEditorWindowWrapper,
 		createSourceSelectorWindowWrapper,
 		createCountdownOverlayWindowWrapper,
@@ -1589,6 +1832,7 @@ appReady?.then(async () => {
 	registerSttIpc(ipcMain);
 
 	await loadAndRegisterGlobalShortcut(showMainWindow);
+	await setUpResearchInPublic({ startNewRecording, recordingPrefs });
 
 	// --bench=<query>: run the export bench instead of the app. Opens the real
 	// editor window (same webPreferences, same preload) pointed at the bench

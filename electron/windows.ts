@@ -2,6 +2,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { app, BrowserWindow, ipcMain, Menu, screen } from "electron";
 import { cameraPreviewBounds, resizedCameraPreviewBounds } from "../src/lib/cameraPreview";
+import { PRODUCT_NAME } from "./about";
 import {
 	fitEditorRect,
 	loadEditorWindowState,
@@ -728,7 +729,7 @@ export function createEditorWindow(query: Record<string, string> = {}): BrowserW
 		resizable: true,
 		alwaysOnTop: false,
 		skipTaskbar: false,
-		title: "OpenScreen",
+		title: PRODUCT_NAME,
 		backgroundColor: "#09090b",
 		show: false, // shown via ready-to-show to avoid white flash on first load
 		webPreferences: {
@@ -953,7 +954,7 @@ export function createPermissionsWindow(): BrowserWindow {
 		minimizable: false,
 		maximizable: false,
 		fullscreenable: false,
-		title: "OpenScreen",
+		title: PRODUCT_NAME,
 		backgroundColor: "#0b0c0f",
 		show: false,
 		webPreferences: {
@@ -1001,7 +1002,7 @@ export function createCameraPreviewWindow(): BrowserWindow {
 	};
 	const win = new BrowserWindow({
 		...initialBounds(),
-		title: "OpenScreen - Camera Preview",
+		title: `${PRODUCT_NAME} - Camera Preview`,
 		hasShadow: false,
 		frame: false,
 		transparent: true,
@@ -1080,7 +1081,7 @@ export function createNotesWindow(): BrowserWindow {
 		minWidth: min.width,
 		minHeight: min.height,
 		...(wayland ? {} : { maxWidth: max.width, maxHeight: max.height }),
-		title: "OpenScreen - Notes",
+		title: `${PRODUCT_NAME} - Notes`,
 		backgroundColor: "#09090b",
 		resizable: true,
 		alwaysOnTop: true,

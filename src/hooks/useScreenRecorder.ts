@@ -22,6 +22,7 @@ import {
 import type { CursorCaptureMode, RecordedVideoAssetInput } from "@/lib/recordingSession";
 import { loadUserPreferences, saveUserPreferences } from "@/lib/userPreferences";
 import { canRecordMicrophone } from "@/utils/platformUtils";
+import { recordingBaseName } from "../lib/recordingFileName";
 import { createRecorderHandle, type RecorderHandle } from "./recorderHandle";
 import {
 	DEFAULT_WEBCAM_QUALITY,
@@ -56,7 +57,6 @@ const CODEC_ALIGNMENT = 2;
 
 const BITS_PER_MEGABIT = 1_000_000;
 const CHROME_MEDIA_SOURCE = "desktop";
-const RECORDING_FILE_PREFIX = "recording-";
 const VIDEO_FILE_EXTENSION = ".webm";
 const WEBCAM_FILE_SUFFIX = "-webcam";
 
@@ -704,8 +704,8 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 						return;
 					}
 
-					const screenFileName = `${RECORDING_FILE_PREFIX}${activeRecordingId}${VIDEO_FILE_EXTENSION}`;
-					const webcamFileName = `${RECORDING_FILE_PREFIX}${activeRecordingId}${WEBCAM_FILE_SUFFIX}${VIDEO_FILE_EXTENSION}`;
+					const screenFileName = `${recordingBaseName(activeRecordingId)}${VIDEO_FILE_EXTENSION}`;
+					const webcamFileName = `${recordingBaseName(activeRecordingId)}${WEBCAM_FILE_SUFFIX}${VIDEO_FILE_EXTENSION}`;
 
 					// Only fix duration / convert to ArrayBuffer for in-memory data;
 					// streamed recordings are patched on disk by the main process.
@@ -899,7 +899,7 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 			// webcamOffsetMs, so it must stay reachable.
 			const webcamHeadStartMs = Math.max(0, -(activeNativeRecording.webcamOffsetMs ?? 0));
 			const webcamDurationMs = duration + webcamHeadStartMs;
-			const webcamFileName = `${RECORDING_FILE_PREFIX}${activeNativeRecording.recordingId}${WEBCAM_FILE_SUFFIX}${VIDEO_FILE_EXTENSION}`;
+			const webcamFileName = `${recordingBaseName(activeNativeRecording.recordingId)}${WEBCAM_FILE_SUFFIX}${VIDEO_FILE_EXTENSION}`;
 			const webcamResultPromise: Promise<{
 				asset?: RecordedVideoAssetInput;
 				error?: string;
@@ -1021,7 +1021,7 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 			// stay seekable, so the declared duration includes it.
 			const webcamHeadStartMs = Math.max(0, -(activeNativeRecording.webcamOffsetMs ?? 0));
 			const webcamDurationMs = duration + webcamHeadStartMs;
-			const webcamFileName = `${RECORDING_FILE_PREFIX}${activeNativeRecording.recordingId}${WEBCAM_FILE_SUFFIX}${VIDEO_FILE_EXTENSION}`;
+			const webcamFileName = `${recordingBaseName(activeNativeRecording.recordingId)}${WEBCAM_FILE_SUFFIX}${VIDEO_FILE_EXTENSION}`;
 			const webcamResultPromise: Promise<{
 				asset?: RecordedVideoAssetInput;
 				error?: string;
@@ -1494,7 +1494,7 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 					nativeWebcamRecorder = createRecorderHandle(
 						webcamStream.current,
 						webcamRecorderOptions(webcamStream.current),
-						`${RECORDING_FILE_PREFIX}${activeRecordingId}${WEBCAM_FILE_SUFFIX}${VIDEO_FILE_EXTENSION}`,
+						`${recordingBaseName(activeRecordingId)}${WEBCAM_FILE_SUFFIX}${VIDEO_FILE_EXTENSION}`,
 					);
 				} else {
 					webcamAcquireId.current++;
@@ -1715,7 +1715,7 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 					nativeWebcamRecorder = createRecorderHandle(
 						webcamStream.current,
 						webcamRecorderOptions(webcamStream.current),
-						`${RECORDING_FILE_PREFIX}${activeRecordingId}${WEBCAM_FILE_SUFFIX}${VIDEO_FILE_EXTENSION}`,
+						`${recordingBaseName(activeRecordingId)}${WEBCAM_FILE_SUFFIX}${VIDEO_FILE_EXTENSION}`,
 					);
 				} else {
 					webcamAcquireId.current++;
@@ -2260,7 +2260,7 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 						? { audioBitsPerSecond: systemAudioTrack ? AUDIO_BITRATE_SYSTEM : AUDIO_BITRATE_VOICE }
 						: {}),
 				},
-				`${RECORDING_FILE_PREFIX}${activeRecordingId}${VIDEO_FILE_EXTENSION}`,
+				`${recordingBaseName(activeRecordingId)}${VIDEO_FILE_EXTENSION}`,
 			);
 			screenRecorder.current.recorder.addEventListener(
 				"error",
@@ -2277,7 +2277,7 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 				webcamRecorder.current = createRecorderHandle(
 					webcamStream.current,
 					webcamRecorderOptions(webcamStream.current),
-					`${RECORDING_FILE_PREFIX}${activeRecordingId}${WEBCAM_FILE_SUFFIX}${VIDEO_FILE_EXTENSION}`,
+					`${recordingBaseName(activeRecordingId)}${WEBCAM_FILE_SUFFIX}${VIDEO_FILE_EXTENSION}`,
 				);
 			}
 

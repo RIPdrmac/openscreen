@@ -41,9 +41,9 @@
 		"zoomOut": "کوچک‌نمایی",
 		"toggleFullScreen": "ورود به تمام‌صفحه یا خروج از آن",
 		"recordingStatus": "در حال ضبط {{source}}",
-		"about": "دربارهٔ OpenScreen",
+		"about": "دربارهٔ RiP Recorder",
 		"services": "خدمات",
-		"hide": "پنهان کردن OpenScreen",
+		"hide": "پنهان کردن RiP Recorder",
 		"hideOthers": "پنهان کردن سایر برنامه‌ها",
 		"unhide": "نمایش همه",
 		"saveDiagnostics": "ذخیرهٔ اطلاعات عیب‌یابی",
@@ -52,16 +52,16 @@
 		"closeNotification": "بستن اعلان"
 	},
 	"updates": {
-		"available": "نسخهٔ {{latestVersion}} از OpenScreen آمادهٔ دریافت است. نسخهٔ فعلی شما {{currentVersion}} است.",
-		"current": "OpenScreen به‌روز است (نسخهٔ {{currentVersion}}).",
-		"readyToInstall": "نسخهٔ {{latestVersion}} از OpenScreen دریافت شد. برای پایان نصب، برنامه را دوباره اجرا کنید.",
+		"available": "نسخهٔ {{latestVersion}} از RiP Recorder آمادهٔ دریافت است. نسخهٔ فعلی شما {{currentVersion}} است.",
+		"current": "RiP Recorder به‌روز است (نسخهٔ {{currentVersion}}).",
+		"readyToInstall": "نسخهٔ {{latestVersion}} از RiP Recorder دریافت شد. برای پایان نصب، برنامه را دوباره اجرا کنید.",
 		"blockedRecording": "پیش از نصب به‌روزرسانی، ضبط را تمام کنید.",
-		"blockedLocation": "پیش از به‌روزرسانی، OpenScreen را به پوشهٔ Applications منتقل کنید.",
+		"blockedLocation": "پیش از به‌روزرسانی، RiP Recorder را به پوشهٔ Applications منتقل کنید.",
 		"failed": "بررسی به‌روزرسانی ممکن نشد.",
 		"downloadFailed": "دریافت به‌روزرسانی ممکن نشد."
 	},
 	"usagePing": {
-		"notSaved": "OpenScreen نتوانست این انتخاب را ذخیره کند، بنابراین تغییری نکرد."
+		"notSaved": "RiP Recorder نتوانست این انتخاب را ذخیره کند، بنابراین تغییری نکرد."
 	},
 	"units": {
 		"pixelsPerSecond": "{{value}} پیکسل بر ثانیه",

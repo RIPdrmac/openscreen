@@ -194,7 +194,7 @@ describe("ProjectNameField (issue #180)", () => {
 describe("AppMenu", () => {
 	it("hangs the menu on the brand rather than adding a control to the bar", () => {
 		renderTopBar("Demo Project");
-		const trigger = screen.getByRole("button", { name: /OpenScreen/ });
+		const trigger = screen.getByRole("button", { name: /RiP Recorder/ });
 		expect(trigger).toHaveAttribute("aria-haspopup", "menu");
 		expect(trigger).toHaveAttribute("aria-expanded", "false");
 		// The whole point of the wordmark-as-trigger: no menu until asked for.
@@ -207,14 +207,14 @@ describe("AppMenu", () => {
 		// on the window-drag region and the OS eats the click — the #180 failure, one control
 		// over. Same reason `all: unset` is banned here.
 		renderTopBar("Demo Project");
-		const trigger = screen.getByRole("button", { name: /OpenScreen/ });
+		const trigger = screen.getByRole("button", { name: /RiP Recorder/ });
 		expect(trigger.tagName).toBe("BUTTON");
 		expect(trigger.getAttribute("style") ?? "").not.toMatch(/all\s*:\s*unset/);
 	});
 
 	it("opens on click and offers shortcuts, AI settings and about", () => {
 		renderTopBar("Demo Project");
-		fireEvent.click(screen.getByRole("button", { name: /OpenScreen/ }));
+		fireEvent.click(screen.getByRole("button", { name: /RiP Recorder/ }));
 		expect(screen.getByRole("menu")).toBeInTheDocument();
 		// Exact names: the translator echoes keys, and both settings rows are labelled with a
 		// `…title` key, so a /title/ match would hit two items and pin neither.
@@ -228,7 +228,7 @@ describe("AppMenu", () => {
 	// in App.tsx, above every mode — so the menu does not lie in Media and Rec.
 	it("opens the AI settings dialog and closes behind itself", () => {
 		const { onOpenProviderSettings, onOpenSettings } = renderTopBar("Demo Project");
-		fireEvent.click(screen.getByRole("button", { name: /OpenScreen/ }));
+		fireEvent.click(screen.getByRole("button", { name: /RiP Recorder/ }));
 		fireEvent.click(screen.getByRole("menuitem", { name: "providerSettings.title" }));
 		expect(onOpenProviderSettings).toHaveBeenCalledTimes(1);
 		// Distinct from the shortcuts row above it, which is the dialog it would be confused with.
@@ -238,7 +238,7 @@ describe("AppMenu", () => {
 
 	it("routes About to the main process and closes behind itself", () => {
 		const { onShowAbout } = renderTopBar("Demo Project");
-		fireEvent.click(screen.getByRole("button", { name: /OpenScreen/ }));
+		fireEvent.click(screen.getByRole("button", { name: /RiP Recorder/ }));
 		fireEvent.click(screen.getByRole("menuitem", { name: /actions\.about/ }));
 		expect(onShowAbout).toHaveBeenCalledTimes(1);
 		expect(screen.queryByRole("menu")).not.toBeInTheDocument();
@@ -249,7 +249,7 @@ describe("AppMenu", () => {
 		(window as unknown as { electronAPI?: unknown }).electronAPI = { saveDiagnostics };
 		try {
 			renderTopBar("Demo Project");
-			fireEvent.click(screen.getByRole("button", { name: /OpenScreen/ }));
+			fireEvent.click(screen.getByRole("button", { name: /RiP Recorder/ }));
 			fireEvent.click(screen.getByRole("menuitem", { name: /actions\.saveDiagnostics/ }));
 			expect(saveDiagnostics).toHaveBeenCalledTimes(1);
 			expect(screen.queryByRole("menu")).not.toBeInTheDocument();
@@ -266,7 +266,7 @@ describe("AppMenu", () => {
 		(window as unknown as { electronAPI?: unknown }).electronAPI = { openRepoPage };
 		try {
 			renderTopBar("Demo Project");
-			fireEvent.click(screen.getByRole("button", { name: /OpenScreen/ }));
+			fireEvent.click(screen.getByRole("button", { name: /RiP Recorder/ }));
 			// Present next to About even though Check for Updates is absent here (no channel
 			// answer in jsdom), which is the pairing that would break if the two ever shared a veto.
 			expect(
@@ -286,16 +286,16 @@ describe("AppMenu", () => {
 			renderTopBar("Demo Project");
 		// Not in the bar any more: only the menu reaches them (and Ctrl+N / Ctrl+O / Ctrl+S).
 		expect(screen.queryByRole("button", { name: "topbar.openProject" })).not.toBeInTheDocument();
-		fireEvent.click(screen.getByRole("button", { name: /OpenScreen/ }));
+		fireEvent.click(screen.getByRole("button", { name: /RiP Recorder/ }));
 		fireEvent.click(screen.getByRole("menuitem", { name: "topbar.newProject" }));
 		expect(onNewProject).toHaveBeenCalledTimes(1);
-		fireEvent.click(screen.getByRole("button", { name: /OpenScreen/ }));
+		fireEvent.click(screen.getByRole("button", { name: /RiP Recorder/ }));
 		fireEvent.click(screen.getByRole("menuitem", { name: "topbar.openProject" }));
 		expect(onOpenProject).toHaveBeenCalledTimes(1);
-		fireEvent.click(screen.getByRole("button", { name: /OpenScreen/ }));
+		fireEvent.click(screen.getByRole("button", { name: /RiP Recorder/ }));
 		fireEvent.click(screen.getByRole("menuitem", { name: "recordingsDialog.title" }));
 		expect(onManageRecordings).toHaveBeenCalledTimes(1);
-		fireEvent.click(screen.getByRole("button", { name: /OpenScreen/ }));
+		fireEvent.click(screen.getByRole("button", { name: /RiP Recorder/ }));
 		fireEvent.click(screen.getByRole("menuitem", { name: "topbar.saveProject" }));
 		expect(onSave).toHaveBeenCalledTimes(1);
 		expect(screen.queryByRole("menu")).not.toBeInTheDocument();
@@ -304,7 +304,7 @@ describe("AppMenu", () => {
 	it("switches the theme from the menu", () => {
 		toggleTheme.mockClear();
 		renderTopBar("Demo Project");
-		fireEvent.click(screen.getByRole("button", { name: /OpenScreen/ }));
+		fireEvent.click(screen.getByRole("button", { name: /RiP Recorder/ }));
 		// Dark now, so the row offers the way out of it.
 		fireEvent.click(screen.getByRole("menuitem", { name: "topbar.switchToLightTheme" }));
 		expect(toggleTheme).toHaveBeenCalledTimes(1);
@@ -312,7 +312,7 @@ describe("AppMenu", () => {
 
 	it("unfolds the languages inside the menu and marks the current one", () => {
 		renderTopBar("Demo Project");
-		fireEvent.click(screen.getByRole("button", { name: /OpenScreen/ }));
+		fireEvent.click(screen.getByRole("button", { name: /RiP Recorder/ }));
 		const row = screen.getByRole("menuitem", { name: /topbar\.changeLanguage/ });
 		expect(row).toHaveAttribute("aria-expanded", "false");
 		fireEvent.click(row);
@@ -325,7 +325,7 @@ describe("AppMenu", () => {
 
 	it("closes on Escape and hands focus back to the trigger", () => {
 		renderTopBar("Demo Project");
-		const trigger = screen.getByRole("button", { name: /OpenScreen/ });
+		const trigger = screen.getByRole("button", { name: /RiP Recorder/ });
 		fireEvent.click(trigger);
 		// Pressed on the first row, where the menu put focus.
 		expect(document.activeElement).toHaveAttribute("role", "menuitem");
@@ -338,7 +338,7 @@ describe("AppMenu", () => {
 	// a listener on the menu itself never heard the key (#1015).
 	it("closes on Escape when focus is no longer in the menu", () => {
 		renderTopBar("Demo Project");
-		const trigger = screen.getByRole("button", { name: /OpenScreen/ });
+		const trigger = screen.getByRole("button", { name: /RiP Recorder/ });
 		fireEvent.click(trigger);
 		act(() => (document.activeElement as HTMLElement).blur());
 		fireEvent.keyDown(document.body, { key: "Escape" });
@@ -351,7 +351,7 @@ describe("AppMenu", () => {
 		window.addEventListener("keydown", onWindowKeyDown);
 		try {
 			renderTopBar("Demo Project");
-			fireEvent.click(screen.getByRole("button", { name: /OpenScreen/ }));
+			fireEvent.click(screen.getByRole("button", { name: /RiP Recorder/ }));
 			fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
 			expect(onWindowKeyDown).not.toHaveBeenCalled();
 		} finally {
@@ -364,7 +364,7 @@ describe("AppMenu", () => {
 		// build answering false, and as a check refused mid-take: no item, rather than a button
 		// that silently does nothing.
 		renderTopBar("Demo Project");
-		fireEvent.click(screen.getByRole("button", { name: /OpenScreen/ }));
+		fireEvent.click(screen.getByRole("button", { name: /RiP Recorder/ }));
 		expect(
 			screen.queryByRole("menuitem", { name: /actions\.checkForUpdates/ }),
 		).not.toBeInTheDocument();
@@ -374,7 +374,7 @@ describe("AppMenu", () => {
 		const restore = stubElectronAPI({ version: "9.9.9", canCheckForUpdates: true });
 		try {
 			const { onCheckForUpdates } = renderTopBar("Demo Project");
-			fireEvent.click(screen.getByRole("button", { name: /OpenScreen/ }));
+			fireEvent.click(screen.getByRole("button", { name: /RiP Recorder/ }));
 			const item = await screen.findByRole("menuitem", { name: /actions\.checkForUpdates/ });
 			fireEvent.click(item);
 			expect(onCheckForUpdates).toHaveBeenCalledTimes(1);
@@ -387,7 +387,7 @@ describe("AppMenu", () => {
 		const restore = stubElectronAPI({ version: "9.9.9", canCheckForUpdates: false });
 		try {
 			renderTopBar("Demo Project");
-			fireEvent.click(screen.getByRole("button", { name: /OpenScreen/ }));
+			fireEvent.click(screen.getByRole("button", { name: /RiP Recorder/ }));
 			expect(await screen.findByText("9.9.9")).toBeInTheDocument();
 		} finally {
 			restore();
@@ -443,9 +443,9 @@ describe("EditorTopBar responsive affordances and tooltips", () => {
 
 	it("keeps the brand trigger named by its label, with no title repeating it", () => {
 		renderTopBar("Demo Project");
-		const brandBtn = screen.getByRole("button", { name: "OpenScreen" });
+		const brandBtn = screen.getByRole("button", { name: "RiP Recorder" });
 		expect(brandBtn).not.toHaveAttribute("title");
-		expect(brandBtn).toHaveAttribute("aria-label", "OpenScreen");
+		expect(brandBtn).toHaveAttribute("aria-label", "RiP Recorder");
 	});
 
 	it("leaves a native title only on text that can be cut short", () => {
@@ -557,7 +557,7 @@ describe("top bar drag region while a menu is open (issue #1009)", () => {
 		renderTopBar("Demo Project");
 		const bar = document.querySelector(`header.${styles.topbar}`) as HTMLElement;
 		expect(bar.matches(condition)).toBe(false);
-		fireEvent.click(screen.getByRole("button", { name: /OpenScreen/ }));
+		fireEvent.click(screen.getByRole("button", { name: /RiP Recorder/ }));
 		expect(bar.matches(condition)).toBe(true);
 		fireEvent.mouseDown(bar);
 		expect(screen.queryByRole("menu")).not.toBeInTheDocument();

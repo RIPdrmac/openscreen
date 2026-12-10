@@ -41,9 +41,9 @@
 		"zoomOut": "Zoom Out",
 		"toggleFullScreen": "Toggle Full Screen",
 		"recordingStatus": "Recording: {{source}}",
-		"about": "About OpenScreen",
+		"about": "About RiP Recorder",
 		"services": "Services",
-		"hide": "Hide OpenScreen",
+		"hide": "Hide RiP Recorder",
 		"hideOthers": "Hide Others",
 		"unhide": "Show All",
 		"saveDiagnostics": "Save Diagnostics",
@@ -52,16 +52,16 @@
 		"closeNotification": "Close notification"
 	},
 	"updates": {
-		"available": "OpenScreen {{latestVersion}} is available. You are using {{currentVersion}}.",
-		"current": "OpenScreen is up to date ({{currentVersion}}).",
-		"readyToInstall": "OpenScreen {{latestVersion}} has been downloaded. Restart to finish installing.",
+		"available": "RiP Recorder {{latestVersion}} is available. You are using {{currentVersion}}.",
+		"current": "RiP Recorder is up to date ({{currentVersion}}).",
+		"readyToInstall": "RiP Recorder {{latestVersion}} has been downloaded. Restart to finish installing.",
 		"blockedRecording": "Finish your recording before installing the update.",
-		"blockedLocation": "Move OpenScreen to your Applications folder before updating.",
+		"blockedLocation": "Move RiP Recorder to your Applications folder before updating.",
 		"failed": "Could not check for updates.",
 		"downloadFailed": "Could not download the update."
 	},
 	"usagePing": {
-		"notSaved": "OpenScreen could not save this choice, so it is unchanged."
+		"notSaved": "RiP Recorder could not save this choice, so it is unchanged."
 	},
 	"units": {
 		"pixelsPerSecond": "{{value}} px/s",

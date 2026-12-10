@@ -41,9 +41,9 @@
 		"zoomOut": "تصغير",
 		"toggleFullScreen": "ملء الشاشة",
 		"recordingStatus": "جاري التسجيل: {{source}}",
-		"about": "حول OpenScreen",
+		"about": "حول RiP Recorder",
 		"services": "خدمات",
-		"hide": "إخفاء OpenScreen",
+		"hide": "إخفاء RiP Recorder",
 		"hideOthers": "إخفاء الآخرين",
 		"unhide": "إظهار الكل",
 		"saveDiagnostics": "حفظ التشخيصات",
@@ -52,16 +52,16 @@
 		"closeNotification": "إغلاق الإشعار"
 	},
 	"updates": {
-		"available": "يتوفر OpenScreen {{latestVersion}}. الإصدار المثبت هو {{currentVersion}}.",
-		"current": "OpenScreen محدّث ({{currentVersion}}).",
-		"readyToInstall": "تم تنزيل OpenScreen {{latestVersion}}. أعد التشغيل لإكمال التثبيت.",
+		"available": "يتوفر RiP Recorder {{latestVersion}}. الإصدار المثبت هو {{currentVersion}}.",
+		"current": "RiP Recorder محدّث ({{currentVersion}}).",
+		"readyToInstall": "تم تنزيل RiP Recorder {{latestVersion}}. أعد التشغيل لإكمال التثبيت.",
 		"blockedRecording": "أنهِ التسجيل قبل تثبيت التحديث.",
-		"blockedLocation": "انقل OpenScreen إلى مجلد التطبيقات قبل التحديث.",
+		"blockedLocation": "انقل RiP Recorder إلى مجلد التطبيقات قبل التحديث.",
 		"failed": "تعذّر التحقق من وجود تحديثات.",
 		"downloadFailed": "تعذّر تنزيل التحديث."
 	},
 	"usagePing": {
-		"notSaved": "تعذّر على OpenScreen حفظ هذا الاختيار، لذا لم يتغيّر."
+		"notSaved": "تعذّر على RiP Recorder حفظ هذا الاختيار، لذا لم يتغيّر."
 	},
 	"units": {
 		"pixelsPerSecond": "{{value}} بكسل/ثانية",
