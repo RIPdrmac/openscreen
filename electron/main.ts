@@ -6,6 +6,7 @@ import {
 	clipboard,
 	ipcMain,
 	Menu,
+	Notification,
 	nativeImage,
 	net,
 	session,
@@ -15,13 +16,14 @@ import {
 import { ShortcutBinding } from "../src/lib/shortcuts";
 import {
 	type AboutFacts,
+	BRANDED_NAME,
 	COPYRIGHT,
 	formatAboutDetail,
 	PRODUCT_NAME,
 	usesNativeAboutPanel,
 } from "./about";
 import { flushChatPersistence } from "./ai-edition/chat-service";
-import { AppSettingsStore } from "./app-settings";
+import { AppSettingsStore, type RecordingPreferences } from "./app-settings";
 import {
 	blockedFromInstalling,
 	checkForSelfUpdate,
@@ -72,6 +74,19 @@ import {
 import { describeChildProcessGone, describeRenderProcessGone } from "./processGoneLog";
 import { setDisplaySleepBlocked } from "./recording/displaySleepBlocker";
 import { RecordingsDirManager } from "./recording/recordingsDirManager";
+import {
+	decideRecordHotkeyAction,
+	formatAccelerator,
+	registerRecordHotkey,
+} from "./rip/recordHotkey";
+import { initialiseRipRecordingsFolder } from "./rip/recordingsFolder";
+import { RipSettingsStore } from "./rip/ripSettings";
+import {
+	matchingPreset,
+	SESSION_PRESET_IDS,
+	SESSION_PRESETS,
+	type SessionPresetId,
+} from "./rip/sessionPresets";
 import { offersStarPrompt, REPO_URL, storeReviewUrl } from "./star-prompt";
 import { registerSttIpc, shutdownStt } from "./stt";
 import { checkLatestRelease } from "./update-checker";
@@ -475,6 +490,124 @@ function setupApplicationMenu() {
 	Menu.setApplicationMenu(menu);
 }
 
+// ── Research in Public: record hotkey and session presets (electron/rip/) ──────────────
+const ripSettings = new RipSettingsStore(app.getPath("userData"));
+/** Set once the IPC handlers exist; the tray can be built before that. */
+let ripControls: {
+	startNewRecording: () => void;
+	recordingPrefs: {
+		get(): RecordingPreferences;
+		set(prefs: Partial<RecordingPreferences>): RecordingPreferences;
+	};
+} | null = null;
+/** False when another app or the OS holds the record key: the tray then shows no key. */
+let ripHotkeyRegistered = false;
+
+/** The record key beside the tray's Start/Stop items. Not on Linux: its tray menus are
+ *  drawn by the desktop's indicator, which cannot show one and logs a GTK assertion. */
+function ripTrayAccelerator(): string | undefined {
+	return ripHotkeyRegistered && process.platform !== "linux"
+		? ripSettings.get().recordHotkey
+		: undefined;
+}
+
+function notify(body: string) {
+	if (Notification.isSupported()) {
+		new Notification({ title: PRODUCT_NAME, body, silent: true }).show();
+	}
+}
+
+function onRecordHotkey() {
+	if (!ripControls) return;
+	const window = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+	const action = decideRecordHotkeyAction({
+		recording: isRecording,
+		startPending: recordingStartPending,
+		window: !window ? "none" : isEditorWindow(window) ? "editor" : "hud",
+		editorHasUnsavedChanges,
+	});
+	console.log(`[rip] record hotkey: ${action}`);
+	switch (action) {
+		case "stop":
+			window?.webContents.send("stop-recording-from-tray");
+			return;
+		case "ignore":
+			return;
+		case "press-hud-record":
+			if (window) {
+				bringToFront(window);
+				window.webContents.send("hud-auto-start-recording");
+			}
+			return;
+		case "start-new-recording":
+			ripControls.startNewRecording();
+			return;
+		case "blocked-unsaved-edits":
+			if (window) bringToFront(window);
+			notify("Save or discard your edits in the editor first, then press the record key again.");
+			return;
+	}
+}
+
+function applySessionPreset(id: SessionPresetId) {
+	if (!ripControls || isRecording || recordingStartPending) return;
+	ripControls.recordingPrefs.set(SESSION_PRESETS[id].preferences);
+	ripSettings.set({ activePreset: id });
+	updateTrayMenu(isRecording);
+}
+
+/** Idle-tray entries: start a take, and pick which kind of session it is. */
+function ripTrayItems(): Electron.MenuItemConstructorOptions[] {
+	if (!ripControls) return [];
+	const current = matchingPreset(ripControls.recordingPrefs.get());
+	return [
+		{
+			label: "Start Recording",
+			accelerator: ripTrayAccelerator(),
+			registerAccelerator: false,
+			click: onRecordHotkey,
+		},
+		{ type: "separator" },
+		...SESSION_PRESET_IDS.map(
+			(id): Electron.MenuItemConstructorOptions => ({
+				label: SESSION_PRESETS[id].label,
+				type: "radio",
+				checked: current === id,
+				click: () => applySessionPreset(id),
+			}),
+		),
+		{ type: "separator" },
+	];
+}
+
+async function setUpResearchInPublic(controls: NonNullable<typeof ripControls>) {
+	ripControls = controls;
+	const settings = ripSettings.get();
+	// First launch of this edition only: start from the saved preset (dev) so the very first
+	// press records a dev session. Later launches leave the HUD's toggles as the user set them.
+	if (!matchingPreset(controls.recordingPrefs.get()) && !settings.recordingsFolderInitialised) {
+		controls.recordingPrefs.set(SESSION_PRESETS[settings.activePreset].preferences);
+	}
+	try {
+		const folder = await initialiseRipRecordingsFolder({
+			store: ripSettings,
+			videosDir: app.getPath("videos"),
+			isUsingDefaultFolder: () => getRecordingsDirInfo().isDefault,
+			setRecordingsDir,
+		});
+		if (folder) console.log(`[rip] Recordings now save to ${folder}`);
+	} catch (error) {
+		console.error("[rip] Could not set up the Research in Public recordings folder:", error);
+	}
+	ripHotkeyRegistered = registerRecordHotkey(settings.recordHotkey, onRecordHotkey);
+	if (!ripHotkeyRegistered) {
+		notify(
+			`The record key ${formatAccelerator(settings.recordHotkey, process.platform)} is in use by another app. Use the tray's Start Recording, or set "recordHotkey" in rip-settings.json.`,
+		);
+	}
+	updateTrayMenu(isRecording);
+}
+
 function createTray() {
 	tray = new Tray(defaultTrayIcon);
 	tray.on("click", () => {
@@ -560,7 +693,7 @@ function configureAboutPanel() {
 	if (!usesNativeAboutPanel(process.platform)) return;
 	const facts = aboutFacts();
 	app.setAboutPanelOptions({
-		applicationName: PRODUCT_NAME,
+		applicationName: BRANDED_NAME,
 		applicationVersion: facts.version,
 		// Rendered in parentheses after the version, where a build number would go. The install
 		// channel is worth more there than a second copy of the version.
@@ -591,7 +724,7 @@ async function showAboutDialog() {
 async function presentAboutDialog() {
 	const facts = aboutFacts();
 	const detail = `${formatAboutDetail(facts)}\n${COPYRIGHT}`;
-	const heading = `${PRODUCT_NAME} ${facts.version}`;
+	const heading = `${BRANDED_NAME} ${facts.version}`;
 	const choice = await showMessageBox({
 		type: "info",
 		title: mainT("common", "actions.about") || "About OpenScreen",
@@ -1022,11 +1155,13 @@ function updateTrayMenu(recording: boolean = false) {
 		? mainT("common", "actions.recordingStatus", {
 				source: selectedSourceName,
 			}) || `Recording: ${selectedSourceName}`
-		: PRODUCT_NAME;
+		: BRANDED_NAME;
 	const menuTemplate = recording
 		? [
 				{
 					label: mainT("common", "actions.stopRecording") || "Stop Recording",
+					accelerator: ripTrayAccelerator(),
+					registerAccelerator: false,
 					click: () => {
 						if (mainWindow && !mainWindow.isDestroyed()) {
 							mainWindow.webContents.send("stop-recording-from-tray");
@@ -1035,6 +1170,7 @@ function updateTrayMenu(recording: boolean = false) {
 				},
 			]
 		: [
+				...ripTrayItems(),
 				{
 					label: mainT("common", "actions.open") || "Open",
 					click: () => {
@@ -1558,7 +1694,7 @@ appReady?.then(async () => {
 		showMainWindow();
 	}
 
-	const { mcpController, mcpAppChannel } = registerIpcHandlers(
+	const { mcpController, mcpAppChannel, startNewRecording, recordingPrefs } = registerIpcHandlers(
 		createEditorWindowWrapper,
 		createSourceSelectorWindowWrapper,
 		createCountdownOverlayWindowWrapper,
@@ -1589,6 +1725,7 @@ appReady?.then(async () => {
 	registerSttIpc(ipcMain);
 
 	await loadAndRegisterGlobalShortcut(showMainWindow);
+	await setUpResearchInPublic({ startNewRecording, recordingPrefs });
 
 	// --bench=<query>: run the export bench instead of the app. Opens the real
 	// editor window (same webPreferences, same preload) pointed at the bench

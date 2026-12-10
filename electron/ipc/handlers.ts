@@ -39,6 +39,7 @@ import {
 	updateMacPresenterOverlayState,
 } from "../../src/lib/nativeMacRecording";
 import type { NativeWindowsRecordingRequest } from "../../src/lib/nativeWindowsRecording";
+import { recordingBaseName } from "../../src/lib/recordingFileName";
 import {
 	type CursorCaptureMode,
 	normalizeCursorCaptureMode,
@@ -219,7 +220,6 @@ import { type SelectSourceContext, selectSourceWithOwnership } from "./selectSou
 
 const PROJECT_FILE_EXTENSION = "openscreen";
 export const SHORTCUTS_FILE = path.join(app.getPath("userData"), "shortcuts.json");
-const RECORDING_FILE_PREFIX = "recording-";
 const RECORDING_SESSION_SUFFIX = ".session.json";
 const ALLOWED_IMPORT_VIDEO_EXTENSIONS = new Set([
 	".webm",
@@ -2808,7 +2808,7 @@ export function registerIpcHandlers(
 					typeof request?.recordingId === "number" && Number.isFinite(request.recordingId)
 						? request.recordingId
 						: Date.now();
-				const outputPath = path.join(RECORDINGS_DIR, `${RECORDING_FILE_PREFIX}${recordingId}.mp4`);
+				const outputPath = path.join(RECORDINGS_DIR, `${recordingBaseName(recordingId)}.mp4`);
 				const cursorCaptureMode =
 					normalizeCursorCaptureMode(request?.cursor?.mode) ?? "editable-overlay";
 
@@ -2903,7 +2903,7 @@ export function registerIpcHandlers(
 					typeof request?.recordingId === "number" && Number.isFinite(request.recordingId)
 						? request.recordingId
 						: Date.now();
-				outputPath = path.join(RECORDINGS_DIR, `${RECORDING_FILE_PREFIX}${recordingId}.mp4`);
+				outputPath = path.join(RECORDINGS_DIR, `${recordingBaseName(recordingId)}.mp4`);
 				const cursorCaptureMode =
 					normalizeCursorCaptureMode(request?.cursor?.mode) ?? "editable-overlay";
 
@@ -3029,7 +3029,7 @@ export function registerIpcHandlers(
 		try {
 			if (discard) {
 				session.discard();
-				const discarded = path.join(RECORDINGS_DIR, `${RECORDING_FILE_PREFIX}${recordingId}.mp4`);
+				const discarded = path.join(RECORDINGS_DIR, `${recordingBaseName(recordingId)}.mp4`);
 				await Promise.all([
 					fs.rm(discarded, { force: true }),
 					fs.rm(`${discarded}.cursor.json`, { force: true }),
@@ -3156,10 +3156,10 @@ export function registerIpcHandlers(
 					typeof request.recordingId === "number" && Number.isFinite(request.recordingId)
 						? request.recordingId
 						: Date.now();
-				const outputPath = path.join(RECORDINGS_DIR, `${RECORDING_FILE_PREFIX}${recordingId}.mp4`);
+				const outputPath = path.join(RECORDINGS_DIR, `${recordingBaseName(recordingId)}.mp4`);
 				const webcamOutputPath = path.join(
 					RECORDINGS_DIR,
-					`${RECORDING_FILE_PREFIX}${recordingId}-webcam.mp4`,
+					`${recordingBaseName(recordingId)}-webcam.mp4`,
 				);
 				const sourceDisplay =
 					request.source.type === "display" && typeof request.source.displayId === "number"
@@ -3443,7 +3443,7 @@ export function registerIpcHandlers(
 				typeof request.recordingId === "number" && Number.isFinite(request.recordingId)
 					? request.recordingId
 					: Date.now();
-			const outputPath = path.join(RECORDINGS_DIR, `${RECORDING_FILE_PREFIX}${recordingId}.mp4`);
+			const outputPath = path.join(RECORDINGS_DIR, `${recordingBaseName(recordingId)}.mp4`);
 			// The native writer replaces its destination. A reused ID must never replace a take.
 			const outputExists = await fs.lstat(outputPath).then(
 				() => true,
@@ -3539,7 +3539,7 @@ export function registerIpcHandlers(
 					screenPath: outputPath,
 					manifestPath: path.join(
 						RECORDINGS_DIR,
-						`${RECORDING_FILE_PREFIX}${recordingId}${RECORDING_SESSION_SUFFIX}`,
+						`${recordingBaseName(recordingId)}${RECORDING_SESSION_SUFFIX}`,
 					),
 				},
 			};
@@ -5730,6 +5730,10 @@ export function registerIpcHandlers(
 	return {
 		mcpController,
 		mcpAppChannel: { deps: mcpToolDeps, runTool: mcpRunTool },
+		// The Research in Public record hotkey and session presets (electron/rip/) drive the
+		// HUD through these, the same way the editor's Record button and the HUD's toggles do.
+		startNewRecording,
+		recordingPrefs,
 		agentServices: {
 			mcpToolDeps,
 			documents: aiEditionDocuments,

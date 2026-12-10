@@ -37,8 +37,10 @@
   // read-only container could never run. Do not add `appx.electronUpdaterAware`.
   "publish": [
     {
+      // Research in Public: this fork's releases, never upstream's. Pointed at upstream, a RiP
+      // build would be offered stock OpenScreen as an "update" and lose its changes on install.
       "provider": "github",
-      "owner": "getopenscreen",
+      "owner": "RIPdrmac",
       "repo": "openscreen"
     }
   ],

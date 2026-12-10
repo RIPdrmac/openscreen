@@ -13,6 +13,12 @@ export const WEBSITE_URL = "https://getopenscreen.com";
  *  electron-builder's `productName` ("Openscreen") when packaged and to package.json's `name`
  *  ("openscreen") in dev, so the About box would disagree with its own title bar. */
 export const PRODUCT_NAME = "OpenScreen";
+/** This fork's edition. Shown beside PRODUCT_NAME, not instead of it, until the packaged
+ *  productName is renamed too: macOS lists the app in System Settings → Privacy under the
+ *  bundle's name, and the permission instructions must name the entry the user will find. */
+export const EDITION = "Research in Public";
+/** Title bars, the tray tooltip and the About heading. */
+export const BRANDED_NAME = `${PRODUCT_NAME} · ${EDITION}`;
 /** The collective form, and deliberately NOT the whole of LICENSE. LICENSE carries two holders:
  *  Siddharth Vaddem, who created the project — MIT obliges us to keep that notice on a codebase
  *  that still contains his code — and the contributors collectively. This is the line every user
