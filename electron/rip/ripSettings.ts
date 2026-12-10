@@ -5,6 +5,7 @@
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { renameSyncWithFallback } from "../atomic-rename";
+import { DEFAULT_DRIVE_FOLDER_NAME } from "./googleDrive";
 import { DEFAULT_SESSION_PRESET, isSessionPresetId, type SessionPresetId } from "./sessionPresets";
 
 /** Ctrl+Alt+R on Windows, Cmd+Option+R on macOS. Avoids Ctrl/Cmd+Shift+R, the browser hard
@@ -15,8 +16,11 @@ export interface RipSettings {
 	activePreset: SessionPresetId;
 	/** An Electron accelerator. Edit the file to change it; read at launch. */
 	recordHotkey: string;
+	/** The Google Drive folder recordings default to, looked up by name in My Drive and in
+	 *  shared drives. Only read until a folder has been settled on. */
+	driveFolderName: string;
 	/**
-	 * Set once the first launch has pointed recordings at the Research in Public folder.
+	 * Set once recordings have been pointed at the Drive folder (or at a folder the user chose).
 	 * Kept so a later "reset to default" in Settings is a choice that sticks, rather than
 	 * something the next launch quietly undoes.
 	 */
@@ -26,6 +30,7 @@ export interface RipSettings {
 export const DEFAULT_RIP_SETTINGS: RipSettings = {
 	activePreset: DEFAULT_SESSION_PRESET,
 	recordHotkey: DEFAULT_RECORD_HOTKEY,
+	driveFolderName: DEFAULT_DRIVE_FOLDER_NAME,
 	recordingsFolderInitialised: false,
 };
 
@@ -42,6 +47,15 @@ function parse(value: unknown): RipSettings {
 			typeof raw.recordHotkey === "string" && raw.recordHotkey.trim().length > 0
 				? raw.recordHotkey.trim()
 				: DEFAULT_RIP_SETTINGS.recordHotkey,
+		// A name, not a path: a separator here would let the setting point outside Drive.
+		driveFolderName:
+			typeof raw.driveFolderName === "string" &&
+			raw.driveFolderName.trim().length > 0 &&
+			!/[\\/]/.test(raw.driveFolderName) &&
+			raw.driveFolderName.trim() !== "." &&
+			raw.driveFolderName.trim() !== ".."
+				? raw.driveFolderName.trim()
+				: DEFAULT_RIP_SETTINGS.driveFolderName,
 		recordingsFolderInitialised:
 			typeof raw.recordingsFolderInitialised === "boolean"
 				? raw.recordingsFolderInitialised

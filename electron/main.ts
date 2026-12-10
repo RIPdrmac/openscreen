@@ -1,9 +1,11 @@
+import { readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
 	app,
 	BrowserWindow,
 	clipboard,
+	dialog,
 	ipcMain,
 	Menu,
 	Notification,
@@ -74,6 +76,7 @@ import {
 import { describeChildProcessGone, describeRenderProcessGone } from "./processGoneLog";
 import { setDisplaySleepBlocked } from "./recording/displaySleepBlocker";
 import { RecordingsDirManager } from "./recording/recordingsDirManager";
+import { findDriveFolder } from "./rip/googleDrive";
 import {
 	decideRecordHotkeyAction,
 	formatAccelerator,
@@ -556,6 +559,22 @@ function applySessionPreset(id: SessionPresetId) {
 	updateTrayMenu(isRecording);
 }
 
+/** The save-folder setting, reachable without opening the editor's Record mode. */
+async function changeRecordingsFolder() {
+	if (isRecording || recordingStartPending) return;
+	const result = await dialog.showOpenDialog({
+		title: mainT("dialogs", "fileDialogs.selectRecordingsFolder") || "Choose recordings folder",
+		defaultPath: RECORDINGS_DIR,
+		properties: ["openDirectory", "createDirectory"],
+	});
+	const [folder] = result.filePaths;
+	if (result.canceled || !folder) return;
+	await setRecordingsDir(folder);
+	// Chosen by hand: no later launch may move it back to Drive.
+	ripSettings.set({ recordingsFolderInitialised: true });
+	updateTrayMenu(isRecording);
+}
+
 /** Idle-tray entries: start a take, and pick which kind of session it is. */
 function ripTrayItems(): Electron.MenuItemConstructorOptions[] {
 	if (!ripControls) return [];
@@ -577,6 +596,24 @@ function ripTrayItems(): Electron.MenuItemConstructorOptions[] {
 			}),
 		),
 		{ type: "separator" },
+		{
+			label: `Open Recordings Folder (${path.basename(RECORDINGS_DIR)})`,
+			click: () => {
+				void shell.openPath(RECORDINGS_DIR).then((error) => {
+					if (error) notify(`Can't open ${RECORDINGS_DIR}: ${error}`);
+				});
+			},
+		},
+		{
+			label: "Change Recordings Folder…",
+			click: () => {
+				changeRecordingsFolder().catch((error) => {
+					console.error("[rip] could not change the recordings folder:", error);
+					notify(`Could not use that folder: ${error instanceof Error ? error.message : error}`);
+				});
+			},
+		},
+		{ type: "separator" },
 	];
 }
 
@@ -589,15 +626,48 @@ async function setUpResearchInPublic(controls: NonNullable<typeof ripControls>) 
 		controls.recordingPrefs.set(SESSION_PRESETS[settings.activePreset].preferences);
 	}
 	try {
-		const folder = await initialiseRipRecordingsFolder({
+		const result = await initialiseRipRecordingsFolder({
 			store: ripSettings,
 			videosDir: app.getPath("videos"),
+			findDriveFolder: () =>
+				findDriveFolder(
+					{
+						platform: process.platform,
+						homeDir: app.getPath("home"),
+						isDirectory: (dir) => {
+							try {
+								return statSync(dir).isDirectory();
+							} catch {
+								return false;
+							}
+						},
+						list: (dir) => {
+							try {
+								return readdirSync(dir);
+							} catch {
+								return [];
+							}
+						},
+					},
+					settings.driveFolderName,
+				),
+			currentDir: () => RECORDINGS_DIR,
 			isUsingDefaultFolder: () => getRecordingsDirInfo().isDefault,
 			setRecordingsDir,
 		});
-		if (folder) console.log(`[rip] Recordings now save to ${folder}`);
+		if (result.kind === "drive") {
+			console.log(`[rip] Recordings now save to Google Drive: ${result.folder}`);
+			notify(`Recordings save to ${result.folder}${result.created ? " (folder created)" : ""}.`);
+		} else if (result.kind === "fallback") {
+			console.log(`[rip] Google Drive not found; recordings save to ${result.folder} for now.`);
+			if (result.changed) {
+				notify(
+					`Google Drive isn't running, so recordings save to ${result.folder} for now. ${settings.driveFolderName} is used once Drive is found at launch.`,
+				);
+			}
+		}
 	} catch (error) {
-		console.error("[rip] Could not set up the Research in Public recordings folder:", error);
+		console.error("[rip] Could not set up the recordings folder:", error);
 	}
 	ripHotkeyRegistered = registerRecordHotkey(settings.recordHotkey, onRecordHotkey);
 	if (!ripHotkeyRegistered) {

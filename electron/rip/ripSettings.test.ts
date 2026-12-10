@@ -43,44 +43,106 @@ describe("RipSettingsStore", () => {
 });
 
 describe("initialiseRipRecordingsFolder", () => {
-	it("points a fresh install at the Research in Public folder, once", async () => {
-		const store = new RipSettingsStore(userData);
-		const setRecordingsDir = vi.fn(async (dir: string) => dir);
-		const deps = {
-			store,
-			videosDir: "/Users/me/Movies",
-			isUsingDefaultFolder: () => true,
-			setRecordingsDir,
-		};
-		expect(await initialiseRipRecordingsFolder(deps)).toBe(ripRecordingsFolder("/Users/me/Movies"));
-		// A later reset to the default in Settings must stick.
-		expect(await initialiseRipRecordingsFolder(deps)).toBeNull();
-		expect(setRecordingsDir).toHaveBeenCalledTimes(1);
-	});
+	const DEFAULT = "/Users/me/Library/Application Support/Openscreen/recordings";
+	const VIDEOS = "/Users/me/Movies";
+	const DRIVE = "/Users/me/Library/CloudStorage/GoogleDrive-me/My Drive/THC_CREATIVE";
 
-	it("leaves a folder the user already picked alone", async () => {
-		const setRecordingsDir = vi.fn(async (dir: string) => dir);
-		await initialiseRipRecordingsFolder({
-			store: new RipSettingsStore(userData),
-			videosDir: "/Users/me/Movies",
-			isUsingDefaultFolder: () => false,
-			setRecordingsDir,
+	/** The recordings-folder setting as main.ts holds it: a current folder, default or not. */
+	function launch(drive: { folder: string; exists: boolean } | null, current = DEFAULT) {
+		const folder = { current };
+		const setRecordingsDir = vi.fn(async (dir: string) => {
+			folder.current = dir;
+			return dir;
 		});
-		expect(setRecordingsDir).not.toHaveBeenCalled();
+		return {
+			folder,
+			setRecordingsDir,
+			deps: (store: RipSettingsStore) => ({
+				store,
+				videosDir: VIDEOS,
+				findDriveFolder: () => drive,
+				currentDir: () => folder.current,
+				isUsingDefaultFolder: () => folder.current === DEFAULT,
+				setRecordingsDir,
+			}),
+		};
+	}
+
+	it("points a fresh install at THC_CREATIVE in Google Drive, once", async () => {
+		const store = new RipSettingsStore(userData);
+		const run = launch({ folder: DRIVE, exists: true });
+		expect(await initialiseRipRecordingsFolder(run.deps(store))).toEqual({
+			kind: "drive",
+			folder: DRIVE,
+			created: false,
+		});
+		// A later change in Settings must stick.
+		run.folder.current = DEFAULT;
+		expect(await initialiseRipRecordingsFolder(run.deps(store))).toEqual({ kind: "unchanged" });
+		expect(run.setRecordingsDir).toHaveBeenCalledTimes(1);
 	});
 
-	it("tries again next launch if the folder could not be created", async () => {
+	it("says when it had to create the Drive folder", async () => {
+		const run = launch({ folder: DRIVE, exists: false });
+		expect(await initialiseRipRecordingsFolder(run.deps(new RipSettingsStore(userData)))).toEqual({
+			kind: "drive",
+			folder: DRIVE,
+			created: true,
+		});
+	});
+
+	it("saves locally while Drive is missing, then moves to Drive once it appears", async () => {
 		const store = new RipSettingsStore(userData);
-		await expect(
-			initialiseRipRecordingsFolder({
-				store,
-				videosDir: "/nope",
-				isUsingDefaultFolder: () => true,
-				setRecordingsDir: async () => {
-					throw new Error("EACCES");
-				},
-			}),
-		).rejects.toThrow("EACCES");
+		const first = launch(null);
+		expect(await initialiseRipRecordingsFolder(first.deps(store))).toEqual({
+			kind: "fallback",
+			folder: ripRecordingsFolder(VIDEOS),
+			changed: true,
+		});
+		// Next launch, Drive still not mounted: no second "moved" notice.
+		const second = launch(null, first.folder.current);
+		expect(await initialiseRipRecordingsFolder(second.deps(store))).toMatchObject({
+			kind: "fallback",
+			changed: false,
+		});
+		// Drive has mounted by the third launch.
+		const third = launch({ folder: DRIVE, exists: true }, first.folder.current);
+		expect(await initialiseRipRecordingsFolder(third.deps(store))).toMatchObject({
+			kind: "drive",
+		});
+		expect(third.folder.current).toBe(DRIVE);
+		expect(store.get().recordingsFolderInitialised).toBe(true);
+	});
+
+	it("leaves a folder the user already picked alone, even with Drive present", async () => {
+		const store = new RipSettingsStore(userData);
+		const run = launch({ folder: DRIVE, exists: true }, "/Volumes/Footage");
+		expect(await initialiseRipRecordingsFolder(run.deps(store))).toEqual({ kind: "unchanged" });
+		expect(run.setRecordingsDir).not.toHaveBeenCalled();
+		expect(store.get().recordingsFolderInitialised).toBe(true);
+	});
+
+	it("tries again next launch if the Drive folder could not be created", async () => {
+		const store = new RipSettingsStore(userData);
+		const run = launch({ folder: DRIVE, exists: false });
+		run.setRecordingsDir.mockRejectedValueOnce(new Error("EACCES"));
+		await expect(initialiseRipRecordingsFolder(run.deps(store))).rejects.toThrow("EACCES");
 		expect(store.get().recordingsFolderInitialised).toBe(false);
+	});
+});
+
+describe("driveFolderName", () => {
+	it("defaults to THC_CREATIVE", () => {
+		expect(new RipSettingsStore(userData).get().driveFolderName).toBe("THC_CREATIVE");
+	});
+
+	it("refuses a path, so the setting cannot point outside Drive", () => {
+		for (const name of ["../Desktop", "a/b", "a\\b", ".."]) {
+			writeFileSync(
+				path.join(userData, "rip-settings.json"),
+				JSON.stringify({ driveFolderName: name }),
+			);
+			expect(new RipSettingsStore(userData).get().driveFolderName).toBe("THC_CREATIVE");
+		}
 	});
 });
