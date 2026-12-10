@@ -11,7 +11,7 @@ for macOS (MacBook Pro) and Windows 11 (ProArt).
 | **One record key** | <kbd>⌘ ⌥ R</kbd> on macOS, <kbd>Ctrl Alt R</kbd> on Windows, from any app. It starts a take with the current preset and stops it on the next press. A press during the countdown cancels it. If the editor holds unsaved edits, it refuses and tells you why rather than closing them. |
 | **Two session presets** | Tray menu → *Dev session* / *Creative session*. A preset flips the HUD's own toggles, so you can still adjust any of them by hand afterwards. |
 | **One folder in Google Drive, dated names** | Every take saves under `THC_CREATIVE` in your Google Drive synced folder, on both machines, in `Dev sessions` or `Creative sessions` by the active preset, named `RiP_2026-12-10_14-03-22_481.mp4` (plus `-webcam.mp4` when the camera is on). Change it from the tray (*Change Recordings Folder…*) or in the editor's Record mode. |
-| **Its own app** | The installed app is *RiP Recorder* (`com.researchinpublic.riprecorder`): title bars, tray, About box, installers and macOS permission prompts all use that name. It installs alongside any upstream OpenScreen rather than over it. Updates come from this fork's releases, never upstream's. |
+| **Its own app** | The installed app is *RiP Recorder*, with the Research in Public "R" mark as its icon and tray icon (source: `build/icon.svg`; menu-bar template: `build/trayTemplate.svg`) (`com.researchinpublic.riprecorder`): title bars, tray, About box, installers and macOS permission prompts all use that name. It installs alongside any upstream OpenScreen rather than over it. Updates come from this fork's releases, never upstream's. |
 
 ### The presets
 
@@ -87,8 +87,8 @@ The quicker route is to copy that folder out of an installed build of the same v
 
 ## Not done yet
 
-- **Logo.** The app still uses OpenScreen's icons until the RiP Recorder logo arrives; they
-  live in `icons/icons/`, referenced from `electron-builder.json5`.
+- **Store tiles.** The Microsoft Store tiles in `build/appx/` still show OpenScreen's mark;
+  they only matter for a Store package, which these installers are not.
 - **First launch asks for permissions again.** macOS treats RiP Recorder as a new app, so
   Screen Recording, Microphone and Camera must be granted once more.
 - **Preset in the file name.** Names carry the date and time, not the preset.
