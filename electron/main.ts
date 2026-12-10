@@ -61,10 +61,8 @@ import {
 } from "./install-channel";
 import {
 	exportDiagnosticFile,
-	getCurrentTake,
 	getSelectedDesktopSource,
 	registerIpcHandlers,
-	relocateCurrentTake,
 } from "./ipc/handlers";
 import { isOnlyLingeringOverlay } from "./lingeringOverlay";
 import { installMainProcessErrorGuards } from "./main-process-errors";
@@ -79,7 +77,6 @@ import { describeChildProcessGone, describeRenderProcessGone } from "./processGo
 import { setDisplaySleepBlocked } from "./recording/displaySleepBlocker";
 import { RecordingsDirManager } from "./recording/recordingsDirManager";
 import { findDriveFolder } from "./rip/googleDrive";
-import { moveTake, takeBaseName, takeStartedAt } from "./rip/moveTake";
 import {
 	decideRecordHotkeyAction,
 	formatAccelerator,
@@ -526,8 +523,6 @@ const ripSettings = new RipSettingsStore(app.getPath("userData"));
 /** Set once the IPC handlers exist; the tray can be built before that. */
 let ripControls: {
 	startNewRecording: () => void;
-	/** Closes the editor for the HUD, skipping its save prompt: check for unsaved edits first. */
-	switchToHud: () => void;
 	recordingPrefs: {
 		get(): RecordingPreferences;
 		set(prefs: Partial<RecordingPreferences>): RecordingPreferences;
@@ -535,10 +530,6 @@ let ripControls: {
 } | null = null;
 /** False when another app or the OS holds the record key: the tray then shows no key. */
 let ripHotkeyRegistered = false;
-/** Takes started before this are from an earlier run, and never follow a preset switch. */
-const RIP_APP_STARTED_AT = Date.now();
-/** A preset switch is moving the last take: a second switch waits for it to finish. */
-let ripSwitchInFlight = false;
 
 /** The record key beside the tray's Start/Stop items. Not on Linux: its tray menus are
  *  drawn by the desktop's indicator, which cannot show one and logs a GTK assertion. */
@@ -586,84 +577,21 @@ function onRecordHotkey() {
 	}
 }
 
-/**
- * The last take follows a preset switch into the other session subfolder, with all its
- * files, so a take recorded as the wrong kind of session is filed right with one click (and
- * switching back moves it back). Only the take the app holds as current, recorded in this
- * run, and only out of the folder being left: never an older recording.
- */
-async function followLastTake(fromDir: string, toDir: string) {
-	const take = getCurrentTake();
-	if (!take || !ripControls) return;
-	const screen = take.session.screenVideoPath;
-	const base = takeBaseName(screen);
-	const startedAt = base ? takeStartedAt(base) : null;
-	if (!base || startedAt === null || startedAt < RIP_APP_STARTED_AT) return;
-	if (path.resolve(path.dirname(screen)) !== path.resolve(fromDir)) return;
-
-	const from = path.basename(fromDir);
-	const to = path.basename(toDir);
-	if (take.inProject) {
-		notify(`${base} is part of a saved project, so it stays in ${from}.`);
-		return;
-	}
-	const window = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
-	const editorOpen = window !== null && isEditorWindow(window);
-	if (editorOpen && editorHasUnsavedChanges) {
-		notify(`Save or discard your edits first. ${base} stays in ${from}.`);
-		return;
-	}
-	// Windows will not move a file something still has open, and the editor has this one
-	// open: close it for the move, then reopen it on the take's new location.
-	if (editorOpen) {
-		ripControls.switchToHud();
-		await new Promise((resolve) => setTimeout(resolve, 500));
-	}
-	try {
-		await moveTake(base, fromDir, toDir);
-		const inNewDir = (file: string | undefined) =>
-			file && path.resolve(path.dirname(file)) === path.resolve(fromDir)
-				? path.join(toDir, path.basename(file))
-				: file;
-		relocateCurrentTake({
-			...take.session,
-			screenVideoPath: inNewDir(screen),
-			webcamVideoPath: inNewDir(take.session.webcamVideoPath),
-		});
-		console.log(`[rip] moved ${base} from ${fromDir} to ${toDir}`);
-		notify(`Moved ${base} to ${to}.`);
-	} catch (error) {
-		console.error(`[rip] could not move ${base}:`, error);
-		const reason = error instanceof Error ? error.message : String(error);
-		notify(`Couldn't move ${base} to ${to} (${reason}). It stays in ${from}.`);
-	} finally {
-		if (editorOpen) createEditorWindowWrapper();
-	}
-}
-
 async function applySessionPreset(id: SessionPresetId) {
-	if (!ripControls || isRecording || recordingStartPending || ripSwitchInFlight) return;
-	ripSwitchInFlight = true;
-	try {
-		ripControls.recordingPrefs.set(SESSION_PRESETS[id].preferences);
-		ripSettings.set({ activePreset: id });
-		// The next take goes to this kind of session's own subfolder, and the last one follows.
-		const base = ripSettings.get().recordingsBase;
-		if (base) {
-			const fromDir = RECORDINGS_DIR;
-			try {
-				await setRecordingsBase(base);
-			} catch (error) {
-				console.error("[rip] could not switch the session subfolder:", error);
-				notify(`Could not use ${sessionFolder(base, id)}. Is Google Drive running?`);
-				return;
-			}
-			if (fromDir !== RECORDINGS_DIR) await followLastTake(fromDir, RECORDINGS_DIR);
+	if (!ripControls || isRecording || recordingStartPending) return;
+	ripControls.recordingPrefs.set(SESSION_PRESETS[id].preferences);
+	ripSettings.set({ activePreset: id });
+	// The next take goes to this kind of session's own subfolder.
+	const base = ripSettings.get().recordingsBase;
+	if (base) {
+		try {
+			await setRecordingsBase(base);
+		} catch (error) {
+			console.error("[rip] could not switch the session subfolder:", error);
+			notify(`Could not use ${sessionFolder(base, id)}. Is Google Drive running?`);
 		}
-	} finally {
-		ripSwitchInFlight = false;
-		updateTrayMenu(isRecording);
 	}
+	updateTrayMenu(isRecording);
 }
 
 /** The save-folder setting, reachable without opening the editor's Record mode. */
@@ -1905,11 +1833,7 @@ appReady?.then(async () => {
 	registerSttIpc(ipcMain);
 
 	await loadAndRegisterGlobalShortcut(showMainWindow);
-	await setUpResearchInPublic({
-		startNewRecording,
-		switchToHud: switchToHudWrapper,
-		recordingPrefs,
-	});
+	await setUpResearchInPublic({ startNewRecording, recordingPrefs });
 
 	// --bench=<query>: run the export bench instead of the app. Opens the real
 	// editor window (same webPreferences, same preload) pointed at the bench

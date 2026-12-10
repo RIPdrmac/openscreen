@@ -1839,23 +1839,6 @@ function setCurrentRecordingSessionState(session: RecordingSession | null) {
 	currentVideoPath = session?.screenVideoPath ?? null;
 }
 
-/** Research in Public (electron/rip/): the take the app holds as current — the one just
- *  recorded, normally open in the editor — and whether a saved project points at it. */
-export function getCurrentTake(): { session: RecordingSession; inProject: boolean } | null {
-	return currentRecordingSession
-		? { session: currentRecordingSession, inProject: currentProjectPath !== null }
-		: null;
-}
-
-/** The current take's files moved to another session subfolder: follow them. Refuses a
- *  rewritten manifest that no longer reads as a session rather than holding a bad one. */
-export function relocateCurrentTake(session: unknown): boolean {
-	const normalized = normalizeRecordingSession(session);
-	if (!normalized) return false;
-	setCurrentRecordingSessionState(normalized);
-	return true;
-}
-
 function getSessionManifestPathForVideo(videoPath: string) {
 	const parsedPath = path.parse(videoPath);
 	const baseName = parsedPath.name.endsWith("-webcam")
