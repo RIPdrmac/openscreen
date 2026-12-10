@@ -34,7 +34,14 @@ THC_CREATIVE/
 └── Creative sessions/  ← takes recorded with the Creative session preset
 ```
 
-Switching preset in the tray switches the subfolder for the next take. A folder you pick, from the tray or the editor's picker, becomes the new base, and both subfolders go inside it. Picking `Dev sessions` or `Creative sessions` itself uses its parent, so subfolders never nest.
+Switching preset in the tray switches the subfolder, and **the last take moves with it**, with all its files (video, webcam, cursor data, session file). So a take recorded as the wrong kind of session is fixed with one click, and switching back moves it back.
+
+- **Which take moves:** only the take you just recorded (the one open in the editor) moves, and only one from this run of the app. Older recordings never move.
+- **When it stays put:** if the editor has unsaved edits, or the take is part of a saved project, it stays where it is and a notification says why.
+- **If the editor is open:** it closes for the move and reopens on the take's new location.
+- **If a file can't move** (Windows refuses to move a file that's still open): everything stays where it was, and a notification says so.
+
+ A folder you pick, from the tray or the editor's picker, becomes the new base, and both subfolders go inside it. Picking `Dev sessions` or `Creative sessions` itself uses its parent, so subfolders never nest.
 
 On first launch the app looks for Google Drive for desktop and uses `THC_CREATIVE` inside it:
 
