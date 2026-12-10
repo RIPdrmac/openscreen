@@ -2,7 +2,13 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { initialiseRipRecordingsFolder, ripRecordingsFolder } from "./recordingsFolder";
+import type { DriveFolderMatch } from "./googleDrive";
+import {
+	baseForPickedFolder,
+	initialiseRipRecordingsFolder,
+	ripRecordingsFolder,
+	sessionFolder,
+} from "./recordingsFolder";
 import { DEFAULT_RIP_SETTINGS, RipSettingsStore } from "./ripSettings";
 
 let userData: string;
@@ -43,48 +49,45 @@ describe("RipSettingsStore", () => {
 });
 
 describe("initialiseRipRecordingsFolder", () => {
-	const DEFAULT = "/Users/me/Library/Application Support/Openscreen/recordings";
 	const VIDEOS = "/Users/me/Movies";
 	const DRIVE = "/Users/me/Library/CloudStorage/GoogleDrive-me/My Drive/THC_CREATIVE";
 
-	/** The recordings-folder setting as main.ts holds it: a current folder, default or not. */
-	function launch(drive: { folder: string; exists: boolean } | null, current = DEFAULT) {
-		const folder = { current };
-		const setRecordingsDir = vi.fn(async (dir: string) => {
-			folder.current = dir;
-			return dir;
+	/** One launch. The base lives in the store, as in main.ts; `custom` is a folder picked
+	 *  before this edition ran, which sets a recordings folder but no base. */
+	function launch(store: RipSettingsStore, drive: DriveFolderMatch | null, custom = false) {
+		const setRecordingsBase = vi.fn(async (base: string) => {
+			store.set({ recordingsBase: base });
+			return sessionFolder(base, store.get().activePreset);
 		});
-		return {
-			folder,
-			setRecordingsDir,
-			deps: (store: RipSettingsStore) => ({
-				store,
-				videosDir: VIDEOS,
-				findDriveFolder: () => drive,
-				currentDir: () => folder.current,
-				isUsingDefaultFolder: () => folder.current === DEFAULT,
-				setRecordingsDir,
-			}),
+		const deps = {
+			store,
+			videosDir: VIDEOS,
+			findDriveFolder: () => drive,
+			isUsingDefaultFolder: () => !custom && store.get().recordingsBase === null,
+			setRecordingsBase,
 		};
+		return { deps, setRecordingsBase };
 	}
 
 	it("points a fresh install at THC_CREATIVE in Google Drive, once", async () => {
 		const store = new RipSettingsStore(userData);
-		const run = launch({ folder: DRIVE, exists: true });
-		expect(await initialiseRipRecordingsFolder(run.deps(store))).toEqual({
+		const first = launch(store, { folder: DRIVE, exists: true });
+		expect(await initialiseRipRecordingsFolder(first.deps)).toEqual({
 			kind: "drive",
 			folder: DRIVE,
 			created: false,
 		});
+		expect(store.get().recordingsBase).toBe(DRIVE);
 		// A later change in Settings must stick.
-		run.folder.current = DEFAULT;
-		expect(await initialiseRipRecordingsFolder(run.deps(store))).toEqual({ kind: "unchanged" });
-		expect(run.setRecordingsDir).toHaveBeenCalledTimes(1);
+		store.set({ recordingsBase: null });
+		const second = launch(store, { folder: DRIVE, exists: true });
+		expect(await initialiseRipRecordingsFolder(second.deps)).toEqual({ kind: "unchanged" });
+		expect(second.setRecordingsBase).not.toHaveBeenCalled();
 	});
 
 	it("says when it had to create the Drive folder", async () => {
-		const run = launch({ folder: DRIVE, exists: false });
-		expect(await initialiseRipRecordingsFolder(run.deps(new RipSettingsStore(userData)))).toEqual({
+		const run = launch(new RipSettingsStore(userData), { folder: DRIVE, exists: false });
+		expect(await initialiseRipRecordingsFolder(run.deps)).toEqual({
 			kind: "drive",
 			folder: DRIVE,
 			created: true,
@@ -93,41 +96,64 @@ describe("initialiseRipRecordingsFolder", () => {
 
 	it("saves locally while Drive is missing, then moves to Drive once it appears", async () => {
 		const store = new RipSettingsStore(userData);
-		const first = launch(null);
-		expect(await initialiseRipRecordingsFolder(first.deps(store))).toEqual({
+		expect(await initialiseRipRecordingsFolder(launch(store, null).deps)).toEqual({
 			kind: "fallback",
 			folder: ripRecordingsFolder(VIDEOS),
 			changed: true,
 		});
 		// Next launch, Drive still not mounted: no second "moved" notice.
-		const second = launch(null, first.folder.current);
-		expect(await initialiseRipRecordingsFolder(second.deps(store))).toMatchObject({
+		expect(await initialiseRipRecordingsFolder(launch(store, null).deps)).toMatchObject({
 			kind: "fallback",
 			changed: false,
 		});
 		// Drive has mounted by the third launch.
-		const third = launch({ folder: DRIVE, exists: true }, first.folder.current);
-		expect(await initialiseRipRecordingsFolder(third.deps(store))).toMatchObject({
-			kind: "drive",
-		});
-		expect(third.folder.current).toBe(DRIVE);
-		expect(store.get().recordingsFolderInitialised).toBe(true);
+		const third = launch(store, { folder: DRIVE, exists: true });
+		expect(await initialiseRipRecordingsFolder(third.deps)).toMatchObject({ kind: "drive" });
+		expect(store.get()).toMatchObject({ recordingsBase: DRIVE, recordingsFolderInitialised: true });
 	});
 
 	it("leaves a folder the user already picked alone, even with Drive present", async () => {
 		const store = new RipSettingsStore(userData);
-		const run = launch({ folder: DRIVE, exists: true }, "/Volumes/Footage");
-		expect(await initialiseRipRecordingsFolder(run.deps(store))).toEqual({ kind: "unchanged" });
-		expect(run.setRecordingsDir).not.toHaveBeenCalled();
+		const run = launch(store, { folder: DRIVE, exists: true }, true);
+		expect(await initialiseRipRecordingsFolder(run.deps)).toEqual({ kind: "unchanged" });
+		expect(run.setRecordingsBase).not.toHaveBeenCalled();
 		expect(store.get().recordingsFolderInitialised).toBe(true);
 	});
 
 	it("tries again next launch if the Drive folder could not be created", async () => {
 		const store = new RipSettingsStore(userData);
-		const run = launch({ folder: DRIVE, exists: false });
-		run.setRecordingsDir.mockRejectedValueOnce(new Error("EACCES"));
-		await expect(initialiseRipRecordingsFolder(run.deps(store))).rejects.toThrow("EACCES");
+		const run = launch(store, { folder: DRIVE, exists: false });
+		run.setRecordingsBase.mockRejectedValueOnce(new Error("EACCES"));
+		await expect(initialiseRipRecordingsFolder(run.deps)).rejects.toThrow("EACCES");
 		expect(store.get().recordingsFolderInitialised).toBe(false);
+	});
+});
+
+describe("session subfolders", () => {
+	// Built with the host's path rules, like the code under test, so this passes on the
+	// Mac and the ProArt as well as on Linux CI.
+	const BASE = path.resolve("Drive", "THC_CREATIVE");
+
+	it("file dev and creative takes in their own subfolders of the base", () => {
+		expect(sessionFolder(BASE, "dev")).toBe(path.join(BASE, "Dev sessions"));
+		expect(sessionFolder(BASE, "creative")).toBe(path.join(BASE, "Creative sessions"));
+	});
+
+	it("take a picked subfolder's parent as the base, so subfolders never nest", () => {
+		expect(baseForPickedFolder(path.join(BASE, "Dev sessions"))).toBe(BASE);
+		expect(baseForPickedFolder(path.join(BASE, "Creative sessions") + path.sep)).toBe(BASE);
+		expect(baseForPickedFolder(BASE)).toBe(BASE);
+	});
+
+	it("keep the base in the settings file, refusing a relative path", () => {
+		const store = new RipSettingsStore(userData);
+		store.set({ recordingsBase: BASE });
+		expect(new RipSettingsStore(userData).get().recordingsBase).toBe(BASE);
+		writeFileSync(
+			path.join(userData, "rip-settings.json"),
+			JSON.stringify({ recordingsBase: "THC_CREATIVE" }),
+		);
+		expect(new RipSettingsStore(userData).get().recordingsBase).toBeNull();
 	});
 });
 

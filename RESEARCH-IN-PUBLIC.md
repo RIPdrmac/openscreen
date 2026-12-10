@@ -10,7 +10,7 @@ for macOS (MacBook Pro) and Windows 11 (ProArt).
 |---|---|
 | **One record key** | <kbd>⌘ ⌥ R</kbd> on macOS, <kbd>Ctrl Alt R</kbd> on Windows, from any app. It starts a take with the current preset and stops it on the next press. A press during the countdown cancels it. If the editor holds unsaved edits, it refuses and tells you why rather than closing them. |
 | **Two session presets** | Tray menu → *Dev session* / *Creative session*. A preset flips the HUD's own toggles, so you can still adjust any of them by hand afterwards. |
-| **One folder in Google Drive, dated names** | Every take saves to `THC_CREATIVE` in your Google Drive synced folder, on both machines, named `RiP_2026-12-10_14-03-22_481.mp4` (plus `-webcam.mp4` when the camera is on). Change it from the tray (*Change Recordings Folder…*) or in the editor's Record mode. |
+| **One folder in Google Drive, dated names** | Every take saves under `THC_CREATIVE` in your Google Drive synced folder, on both machines, in `Dev sessions` or `Creative sessions` by the active preset, named `RiP_2026-12-10_14-03-22_481.mp4` (plus `-webcam.mp4` when the camera is on). Change it from the tray (*Change Recordings Folder…*) or in the editor's Record mode. |
 | **Branding** | Title bars, the tray tooltip and the About box read *OpenScreen · Research in Public*. Updates come from this fork's releases, never upstream's. |
 
 ### The presets
@@ -27,6 +27,14 @@ for macOS (MacBook Pro) and Windows 11 (ProArt).
 Presets never pick a device. Choose which mic and camera once, with the HUD's gear (*Device settings*).
 
 ### Where recordings go
+
+```
+THC_CREATIVE/
+├── Dev sessions/       ← takes recorded with the Dev session preset
+└── Creative sessions/  ← takes recorded with the Creative session preset
+```
+
+Switching preset in the tray switches the subfolder for the next take. A folder you pick, from the tray or the editor's picker, becomes the new base, and both subfolders go inside it. Picking `Dev sessions` or `Creative sessions` itself uses its parent, so subfolders never nest.
 
 On first launch the app looks for Google Drive for desktop and uses `THC_CREATIVE` inside it:
 

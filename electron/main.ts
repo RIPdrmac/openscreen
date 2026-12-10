@@ -82,7 +82,11 @@ import {
 	formatAccelerator,
 	registerRecordHotkey,
 } from "./rip/recordHotkey";
-import { initialiseRipRecordingsFolder } from "./rip/recordingsFolder";
+import {
+	baseForPickedFolder,
+	initialiseRipRecordingsFolder,
+	sessionFolder,
+} from "./rip/recordingsFolder";
 import { RipSettingsStore } from "./rip/ripSettings";
 import {
 	matchingPreset,
@@ -186,7 +190,28 @@ async function ensureRecordingsDir() {
  * recording is active; see RecordingsDirManager.setDir.
  */
 export async function setRecordingsDir(customDir: string | null): Promise<string> {
-	RECORDINGS_DIR = await recordingsDirManager.setDir(customDir);
+	// Every caller is a person choosing (the editor's picker, the tray): no later launch may
+	// move their choice back to Google Drive.
+	if (customDir === null) {
+		RECORDINGS_DIR = await recordingsDirManager.setDir(null);
+		ripSettings.set({ recordingsBase: null, recordingsFolderInitialised: true });
+		return RECORDINGS_DIR;
+	}
+	const dir = await setRecordingsBase(customDir);
+	ripSettings.set({ recordingsFolderInitialised: true });
+	return dir;
+}
+
+/**
+ * Research in Public: a picked folder is the base, and takes go to its "Dev sessions" or
+ * "Creative sessions" subfolder by the active preset (electron/rip/recordingsFolder.ts).
+ */
+async function setRecordingsBase(picked: string): Promise<string> {
+	const base = baseForPickedFolder(picked);
+	RECORDINGS_DIR = await recordingsDirManager.setDir(
+		sessionFolder(base, ripSettings.get().activePreset),
+	);
+	ripSettings.set({ recordingsBase: base });
 	return RECORDINGS_DIR;
 }
 
@@ -552,10 +577,20 @@ function onRecordHotkey() {
 	}
 }
 
-function applySessionPreset(id: SessionPresetId) {
+async function applySessionPreset(id: SessionPresetId) {
 	if (!ripControls || isRecording || recordingStartPending) return;
 	ripControls.recordingPrefs.set(SESSION_PRESETS[id].preferences);
 	ripSettings.set({ activePreset: id });
+	// The next take goes to this kind of session's own subfolder.
+	const base = ripSettings.get().recordingsBase;
+	if (base) {
+		try {
+			await setRecordingsBase(base);
+		} catch (error) {
+			console.error("[rip] could not switch the session subfolder:", error);
+			notify(`Could not use ${sessionFolder(base, id)}. Is Google Drive running?`);
+		}
+	}
 	updateTrayMenu(isRecording);
 }
 
@@ -570,8 +605,6 @@ async function changeRecordingsFolder() {
 	const [folder] = result.filePaths;
 	if (result.canceled || !folder) return;
 	await setRecordingsDir(folder);
-	// Chosen by hand: no later launch may move it back to Drive.
-	ripSettings.set({ recordingsFolderInitialised: true });
 	updateTrayMenu(isRecording);
 }
 
@@ -592,7 +625,7 @@ function ripTrayItems(): Electron.MenuItemConstructorOptions[] {
 				label: SESSION_PRESETS[id].label,
 				type: "radio",
 				checked: current === id,
-				click: () => applySessionPreset(id),
+				click: () => void applySessionPreset(id),
 			}),
 		),
 		{ type: "separator" },
@@ -651,9 +684,8 @@ async function setUpResearchInPublic(controls: NonNullable<typeof ripControls>) 
 					},
 					settings.driveFolderName,
 				),
-			currentDir: () => RECORDINGS_DIR,
 			isUsingDefaultFolder: () => getRecordingsDirInfo().isDefault,
-			setRecordingsDir,
+			setRecordingsBase,
 		});
 		if (result.kind === "drive") {
 			console.log(`[rip] Recordings now save to Google Drive: ${result.folder}`);
@@ -666,6 +698,12 @@ async function setUpResearchInPublic(controls: NonNullable<typeof ripControls>) 
 				);
 			}
 		}
+		// Keep the folder in step with the base and the active preset, whatever moved it.
+		const base = ripSettings.get().recordingsBase;
+		if (base && RECORDINGS_DIR !== sessionFolder(base, ripSettings.get().activePreset)) {
+			await setRecordingsBase(base);
+		}
+		console.log(`[rip] Takes save to ${RECORDINGS_DIR}`);
 	} catch (error) {
 		console.error("[rip] Could not set up the recordings folder:", error);
 	}

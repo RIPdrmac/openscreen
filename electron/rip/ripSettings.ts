@@ -25,6 +25,12 @@ export interface RipSettings {
 	 * something the next launch quietly undoes.
 	 */
 	recordingsFolderInitialised: boolean;
+	/**
+	 * The folder the per-session subfolders go in (THC_CREATIVE, normally): recordings are
+	 * written to `<base>/Dev sessions` or `<base>/Creative sessions` by the active preset.
+	 * Null after a reset to the app's built-in default, which has no subfolders.
+	 */
+	recordingsBase: string | null;
 }
 
 export const DEFAULT_RIP_SETTINGS: RipSettings = {
@@ -32,6 +38,7 @@ export const DEFAULT_RIP_SETTINGS: RipSettings = {
 	recordHotkey: DEFAULT_RECORD_HOTKEY,
 	driveFolderName: DEFAULT_DRIVE_FOLDER_NAME,
 	recordingsFolderInitialised: false,
+	recordingsBase: null,
 };
 
 const FILE_NAME = "rip-settings.json";
@@ -60,6 +67,10 @@ function parse(value: unknown): RipSettings {
 			typeof raw.recordingsFolderInitialised === "boolean"
 				? raw.recordingsFolderInitialised
 				: DEFAULT_RIP_SETTINGS.recordingsFolderInitialised,
+		recordingsBase:
+			typeof raw.recordingsBase === "string" && path.isAbsolute(raw.recordingsBase)
+				? raw.recordingsBase
+				: null,
 	};
 }
 
