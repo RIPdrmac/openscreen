@@ -9,16 +9,10 @@
 import type { InstallChannel } from "./install-channel";
 
 export const WEBSITE_URL = "https://getopenscreen.com";
-/** The brand spelling, for the surfaces we render ourselves. NOT `app.name`: that resolves to
- *  electron-builder's `productName` ("Openscreen") when packaged and to package.json's `name`
- *  ("openscreen") in dev, so the About box would disagree with its own title bar. */
-export const PRODUCT_NAME = "OpenScreen";
-/** This fork's edition. Shown beside PRODUCT_NAME, not instead of it, until the packaged
- *  productName is renamed too: macOS lists the app in System Settings → Privacy under the
- *  bundle's name, and the permission instructions must name the entry the user will find. */
-export const EDITION = "Research in Public";
-/** Title bars, the tray tooltip and the About heading. */
-export const BRANDED_NAME = `${PRODUCT_NAME} · ${EDITION}`;
+/** The brand spelling, for the surfaces we render ourselves. Same as electron-builder's
+ *  `productName`, so the About box, the tray and macOS's System Settings → Privacy all name
+ *  the app the same way. NOT `app.name`: in dev that resolves to package.json's `name`. */
+export const PRODUCT_NAME = "RiP Recorder";
 /** The collective form, and deliberately NOT the whole of LICENSE. LICENSE carries two holders:
  *  Siddharth Vaddem, who created the project — MIT obliges us to keep that notice on a codebase
  *  that still contains his code — and the contributors collectively. This is the line every user
@@ -51,7 +45,7 @@ export interface AboutFacts {
 	node: string;
 }
 
-/** The block under "Openscreen <version>". Untranslated on purpose: every line is a version
+/** The block under "RiP Recorder <version>". Untranslated on purpose: every line is a version
  *  number, a platform identifier or a URL, and a pasted bug report reads the same whatever
  *  locale the reporter runs.
  *

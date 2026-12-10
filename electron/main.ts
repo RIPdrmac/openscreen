@@ -18,7 +18,6 @@ import {
 import { ShortcutBinding } from "../src/lib/shortcuts";
 import {
 	type AboutFacts,
-	BRANDED_NAME,
 	COPYRIGHT,
 	formatAboutDetail,
 	PRODUCT_NAME,
@@ -325,7 +324,7 @@ function setupApplicationMenu() {
 			submenu: [
 				{
 					role: "about",
-					label: mainT("common", "actions.about") || "About OpenScreen",
+					label: mainT("common", "actions.about") || `About ${PRODUCT_NAME}`,
 				},
 				{
 					label: mainT("common", "actions.permissions") || "Permissions…",
@@ -362,7 +361,7 @@ function setupApplicationMenu() {
 				{ type: "separator" },
 				{
 					role: "hide",
-					label: mainT("common", "actions.hide") || "Hide OpenScreen",
+					label: mainT("common", "actions.hide") || `Hide ${PRODUCT_NAME}`,
 				},
 				{
 					role: "hideOthers",
@@ -498,7 +497,7 @@ function setupApplicationMenu() {
 						]
 					: []),
 				{
-					label: mainT("common", "actions.about") || "About OpenScreen",
+					label: mainT("common", "actions.about") || `About ${PRODUCT_NAME}`,
 					click: runAboutDialog,
 				},
 				{ type: "separator" as const },
@@ -801,7 +800,7 @@ function configureAboutPanel() {
 	if (!usesNativeAboutPanel(process.platform)) return;
 	const facts = aboutFacts();
 	app.setAboutPanelOptions({
-		applicationName: BRANDED_NAME,
+		applicationName: PRODUCT_NAME,
 		applicationVersion: facts.version,
 		// Rendered in parentheses after the version, where a build number would go. The install
 		// channel is worth more there than a second copy of the version.
@@ -832,10 +831,10 @@ async function showAboutDialog() {
 async function presentAboutDialog() {
 	const facts = aboutFacts();
 	const detail = `${formatAboutDetail(facts)}\n${COPYRIGHT}`;
-	const heading = `${BRANDED_NAME} ${facts.version}`;
+	const heading = `${PRODUCT_NAME} ${facts.version}`;
 	const choice = await showMessageBox({
 		type: "info",
-		title: mainT("common", "actions.about") || "About OpenScreen",
+		title: mainT("common", "actions.about") || `About ${PRODUCT_NAME}`,
 		message: heading,
 		detail,
 		buttons: [
@@ -992,7 +991,7 @@ async function persistUsagePingEnabled(enabled: boolean) {
 			title: PRODUCT_NAME,
 			message:
 				mainT("common", "usagePing.notSaved") ||
-				"OpenScreen could not save this choice, so it is unchanged.",
+				`${PRODUCT_NAME} could not save this choice, so it is unchanged.`,
 			buttons: [
 				mainT("common", "actions.tryAgain") || "Try Again",
 				mainT("common", "actions.cancel") || "Cancel",
@@ -1263,7 +1262,7 @@ function updateTrayMenu(recording: boolean = false) {
 		? mainT("common", "actions.recordingStatus", {
 				source: selectedSourceName,
 			}) || `Recording: ${selectedSourceName}`
-		: BRANDED_NAME;
+		: PRODUCT_NAME;
 	const menuTemplate = recording
 		? [
 				{
@@ -1329,10 +1328,10 @@ function updateTrayMenu(recording: boolean = false) {
 				isMac
 					? {
 							role: "about" as const,
-							label: mainT("common", "actions.about") || "About OpenScreen",
+							label: mainT("common", "actions.about") || `About ${PRODUCT_NAME}`,
 						}
 					: {
-							label: mainT("common", "actions.about") || "About OpenScreen",
+							label: mainT("common", "actions.about") || `About ${PRODUCT_NAME}`,
 							click: runAboutDialog,
 						},
 				// Right next to About, and reachable without opening any window: this is the

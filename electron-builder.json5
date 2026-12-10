@@ -1,9 +1,14 @@
 // @see - https://www.electron.build/configuration/configuration
 {
   "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
-  "appId": "com.etiennelescot.openscreen",
+  // Research in Public's own identity: installs beside stock OpenScreen rather than over it,
+  // gets its own macOS permission grants, and its own app-data folder ("RiP Recorder").
+  // electron/auto-updater.ts derives NSIS_INSTALL_KEY from this; a test pins the two together.
+  "appId": "com.researchinpublic.riprecorder",
   "asar": true,
-  "productName": "Openscreen",
+  // Shown in Finder, the Start menu and System Settings → Privacy. Artifact names below use
+  // "RiP-Recorder" instead, so no file name or CI glob ever has to carry a space.
+  "productName": "RiP Recorder",
   // There is deliberately no `electronVersion` here. electron-builder needs an EXACT
   // version because it downloads the binaries for one release, and it takes that from
   // package.json's `electron` devDependency, which is pinned without a caret for this
@@ -211,7 +216,7 @@
       }
     ],
     "icon": "icons/icons/mac/icon.icns",
-    "artifactName": "${productName}-Mac-${arch}-${version}-Installer.${ext}",
+    "artifactName": "RiP-Recorder-Mac-${arch}-${version}-Installer.${ext}",
     "extraResources": [
       {
         "from": "electron/native/bin",
@@ -220,10 +225,10 @@
       }
     ],
     "extendInfo": {
-      "NSAudioCaptureUsageDescription": "OpenScreen needs audio capture permission to record system audio.",
-      "NSMicrophoneUsageDescription": "OpenScreen needs microphone access to record voice audio.",
-      "NSCameraUsageDescription": "OpenScreen needs camera access to record webcam video.",
-      "NSScreenCaptureUsageDescription": "OpenScreen needs screen recording permission to detect and capture windows.",
+      "NSAudioCaptureUsageDescription": "RiP Recorder needs audio capture permission to record system audio.",
+      "NSMicrophoneUsageDescription": "RiP Recorder needs microphone access to record voice audio.",
+      "NSCameraUsageDescription": "RiP Recorder needs camera access to record webcam video.",
+      "NSScreenCaptureUsageDescription": "RiP Recorder needs screen recording permission to detect and capture windows.",
       "NSCameraUseContinuityCameraDeviceType": true
     }
   },
@@ -240,7 +245,7 @@
       "rpm"
     ],
     "icon": "icons/icons/png",
-    "artifactName": "${productName}-Linux-${version}.${ext}",
+    "artifactName": "RiP-Recorder-Linux-${version}.${ext}",
     "maintainer": "Etienne Lescot <etiennelescot@gmail.com>",
     "category": "AudioVideo",
     "extraResources": [
@@ -418,7 +423,7 @@
       "nsis"
     ],
     "icon": "icons/icons/win/icon.ico",
-    "artifactName": "${productName}.Setup.${version}-${arch}.${ext}",
+    "artifactName": "RiP-Recorder.Setup.${version}-${arch}.${ext}",
     "extraResources": [
       {
         "from": "electron/native/bin",
@@ -459,8 +464,8 @@
     "identityName": "EtienneLescot.OpenScreen",
     "publisher": "CN=03B0FC8C-2067-45D9-BE82-9F15CE264B4A",
     "publisherDisplayName": "Etienne Lescot",
-    "applicationId": "Openscreen",
-    "displayName": "OpenScreen",
+    "applicationId": "RiPRecorder",
+    "displayName": "RiP Recorder",
     "backgroundColor": "transparent",
     "capabilities": ["runFullTrust", "microphone", "webcam"],
     // `openscreen` on the PATH (%LOCALAPPDATA%\Microsoft\WindowsApps), so the CLI and

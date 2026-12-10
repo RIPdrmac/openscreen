@@ -1,6 +1,6 @@
-# OpenScreen · Research in Public
+# RiP Recorder · Research in Public
 
-This fork of [OpenScreen](https://github.com/getopenscreen/openscreen) is set up for fast
+RiP Recorder is a fork of [OpenScreen](https://github.com/getopenscreen/openscreen) (MIT), set up for fast
 screen recordings of Research in Public dev and creative sessions. The same repo builds
 for macOS (MacBook Pro) and Windows 11 (ProArt).
 
@@ -11,7 +11,7 @@ for macOS (MacBook Pro) and Windows 11 (ProArt).
 | **One record key** | <kbd>⌘ ⌥ R</kbd> on macOS, <kbd>Ctrl Alt R</kbd> on Windows, from any app. It starts a take with the current preset and stops it on the next press. A press during the countdown cancels it. If the editor holds unsaved edits, it refuses and tells you why rather than closing them. |
 | **Two session presets** | Tray menu → *Dev session* / *Creative session*. A preset flips the HUD's own toggles, so you can still adjust any of them by hand afterwards. |
 | **One folder in Google Drive, dated names** | Every take saves under `THC_CREATIVE` in your Google Drive synced folder, on both machines, in `Dev sessions` or `Creative sessions` by the active preset, named `RiP_2026-12-10_14-03-22_481.mp4` (plus `-webcam.mp4` when the camera is on). Change it from the tray (*Change Recordings Folder…*) or in the editor's Record mode. |
-| **Branding** | Title bars, the tray tooltip and the About box read *OpenScreen · Research in Public*. Updates come from this fork's releases, never upstream's. |
+| **Its own app** | The installed app is *RiP Recorder* (`com.researchinpublic.riprecorder`): title bars, tray, About box, installers and macOS permission prompts all use that name. It installs alongside any upstream OpenScreen rather than over it. Updates come from this fork's releases, never upstream's. |
 
 ### The presets
 
@@ -53,7 +53,7 @@ To use a different Drive folder name, set `"driveFolderName"` in `rip-settings.j
 
 ### Changing the key
 
-Quit the app, then edit `rip-settings.json` in the app's data folder. The folder is `~/Library/Application Support/Openscreen` on macOS and `%APPDATA%\Openscreen` on Windows. Set it like this:
+Quit the app, then edit `rip-settings.json` in the app's data folder. The folder is `~/Library/Application Support/RiP Recorder` on macOS and `%APPDATA%\RiP Recorder` on Windows. Set it like this:
 
 ```json
 { "recordHotkey": "CommandOrControl+Alt+R" }
@@ -69,8 +69,8 @@ This needs no Xcode, Rust or Visual Studio on either machine.
 
 1. On GitHub, open **Actions → Build Electron App → Run workflow** and pick this branch.
 2. When it finishes, download the artifacts:
-   - **ProArt:** `openscreen-windows-x64`, which holds `Openscreen.Setup.<version>-x64.exe`.
-   - **MacBook Pro:** `openscreen-mac-arm64`, which holds the DMG.
+   - **ProArt:** `openscreen-windows-x64`, which holds `RiP-Recorder.Setup.<version>-x64.exe`.
+   - **MacBook Pro:** `openscreen-mac-arm64`, which holds `RiP-Recorder-macOS-Apple-Silicon-<version>.dmg`.
 
 Without an Apple certificate the Mac build is ad-hoc signed, so the first launch needs
 right-click → **Open**. Windows SmartScreen will warn that the installer is unsigned:
@@ -87,11 +87,10 @@ The quicker route is to copy that folder out of an installed build of the same v
 
 ## Not done yet
 
-- **Your own name and icon.** The installed app is still named `Openscreen` (the bundle, the
-  installer, the app-data folder), because macOS lists the app in Privacy & Security under
-  that name and the permission instructions must match it. Renaming it means updating
-  `productName`/`appId`/icons in `electron-builder.json5` and the artifact paths in
-  `.github/workflows/build.yml` together.
+- **Logo.** The app still uses OpenScreen's icons until the RiP Recorder logo arrives; they
+  live in `icons/icons/`, referenced from `electron-builder.json5`.
+- **First launch asks for permissions again.** macOS treats RiP Recorder as a new app, so
+  Screen Recording, Microphone and Camera must be granted once more.
 - **Preset in the file name.** Names carry the date and time, not the preset.
 - **Recording straight into Drive is untested.** Drive uploads each file once it's closed, but a long take written directly into a streamed Drive folder (macOS File Provider, Windows `G:`) still needs a real test on both machines. If it stutters, the fix is to record locally and copy each finished take into `THC_CREATIVE`.
 - **Tested on real hardware.** The checks so far ran on Linux: unit tests, plus the app
